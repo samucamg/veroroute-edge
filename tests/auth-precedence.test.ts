@@ -360,4 +360,215 @@ describe("Auth Precedence & Fail-Closed Security (KV vs Worker env.AUTH_TOKEN)",
       expect(healthRes.status).toBe(200);
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // Scenario (d): First-Run Setup (/api/auth/status & /api/auth/bootstrap) & Lockout Protection
+  // ---------------------------------------------------------------------------
+  describe("Scenario (d): First-Run Setup (/api/auth/status & /api/auth/bootstrap) & Lockout Protection", () => {
+    it("reports needsSetup=true, canBootstrap=true when unconfigured with KV available", async () => {
+      const { env } = createTestEnv(null, undefined);
+
+      const res = await app.request("/api/auth/status", {}, env);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as {
+        ok: boolean;
+        configured: boolean;
+        needsSetup: boolean;
+        canBootstrap: boolean;
+      };
+      expect(body).toEqual({
+        ok: true,
+        configured: false,
+        needsSetup: true,
+        canBootstrap: true,
+      });
+    });
+
+    it("reports canBootstrap=false when unconfigured and OMNI_KEYS is missing", async () => {
+      const { env } = createTestEnv(null, undefined);
+      const envNoKv = { ...env, OMNI_KEYS: undefined } as unknown as EnvBindings;
+
+      const statusRes = await app.request("/api/auth/status", {}, envNoKv);
+      expect(statusRes.status).toBe(200);
+      expect(await statusRes.json()).toEqual({
+        ok: true,
+        configured: false,
+        needsSetup: true,
+        canBootstrap: false,
+      });
+
+      const bootRes = await app.request(
+        "/api/auth/bootstrap",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: "first-secret-123" }),
+        },
+        envNoKv
+      );
+      expect(bootRes.status).toBe(503);
+    });
+
+    it("rejects short tokens (< 4 chars) and cross-origin bootstrap requests", async () => {
+      const { env } = createTestEnv(null, undefined);
+
+      const shortRes = await app.request(
+        "/api/auth/bootstrap",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: "123" }),
+        },
+        env
+      );
+      expect(shortRes.status).toBe(400);
+
+      const crossOriginRes = await app.request(
+        "/api/auth/bootstrap",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: "https://evil.example",
+            Host: "veroroute.workers.dev",
+          },
+          body: JSON.stringify({ token: "valid-secret-123" }), // gitleaks:allow (fixture de teste)
+        },
+        env
+      );
+      expect(crossOriginRes.status).toBe(403);
+    });
+
+    it("bootstraps first admin token into KV once, unlocks protected routes, and blocks subsequent bootstraps", async () => {
+      const { env } = createTestEnv(null, undefined);
+
+      // Before bootstrap: protected routes fail closed
+      const preCheck = await app.request("/api/admin/settings/auth-token", {}, env);
+      expect(preCheck.status).toBe(401);
+
+      // First-run bootstrap succeeds
+      const bootRes = await app.request(
+        "/api/auth/bootstrap",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: "https://veroroute.workers.dev",
+            Host: "veroroute.workers.dev",
+          },
+          body: JSON.stringify({ token: "my-first-master-pass" }),
+        },
+        env
+      );
+      expect(bootRes.status).toBe(200);
+      const bootBody = (await bootRes.json()) as { ok: boolean; preview: string };
+      expect(bootBody.ok).toBe(true);
+      expect(bootBody.preview).toBe("my-f****pass");
+
+      // Status now reports configured=true, needsSetup=false
+      const statusAfter = await app.request("/api/auth/status", {}, env);
+      expect(statusAfter.status).toBe(200);
+      expect(await statusAfter.json()).toEqual({
+        ok: true,
+        configured: true,
+        needsSetup: false,
+        canBootstrap: false,
+      });
+
+      // Admin API & /v1/models accept the bootstrapped token
+      const adminOk = await app.request(
+        "/api/admin/settings/auth-token",
+        { headers: { Authorization: "Bearer my-first-master-pass" } },
+        env
+      );
+      expect(adminOk.status).toBe(200);
+      const adminBody = (await adminOk.json()) as { ok: boolean; hasCustomToken: boolean; hasEnvFallback: boolean };
+      expect(adminBody.hasCustomToken).toBe(true);
+      expect(adminBody.hasEnvFallback).toBe(false);
+
+      const v1Ok = await app.request(
+        "/v1/models",
+        { headers: { Authorization: "Bearer my-first-master-pass" } },
+        env
+      );
+      expect(v1Ok.status).toBe(200);
+
+      // Second bootstrap attempt is rejected (403) and cannot overwrite the password
+      const secondBoot = await app.request(
+        "/api/auth/bootstrap",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: "attacker-override-999" }),
+        },
+        env
+      );
+      expect(secondBoot.status).toBe(403);
+
+      const attackerAdmin = await app.request(
+        "/api/admin/settings/auth-token",
+        { headers: { Authorization: "Bearer attacker-override-999" } },
+        env
+      );
+      expect(attackerAdmin.status).toBe(401);
+    });
+
+    it("blocks bootstrap when Worker env.AUTH_TOKEN is already configured", async () => {
+      const { env, kvStore } = createTestEnv(null, "existing-worker-secret");
+
+      const statusRes = await app.request("/api/auth/status", {}, env);
+      expect(await statusRes.json()).toEqual({
+        ok: true,
+        configured: true,
+        needsSetup: false,
+        canBootstrap: false,
+      });
+
+      const bootRes = await app.request(
+        "/api/auth/bootstrap",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: "should-not-overwrite" }),
+        },
+        env
+      );
+      expect(bootRes.status).toBe(403);
+      expect(kvStore["admin:config"]).toBeUndefined();
+    });
+
+    it("prevents self-lockout on DELETE /api/admin/settings/auth-token when Worker env.AUTH_TOKEN is unset", async () => {
+      const { env } = createTestEnv({ authToken: "kv-only-master-pass" }, undefined);
+
+      // Verify hasEnvFallback is false
+      const getRes = await app.request(
+        "/api/admin/settings/auth-token",
+        { headers: { Authorization: "Bearer kv-only-master-pass" } },
+        env
+      );
+      expect(getRes.status).toBe(200);
+      const getBody = (await getRes.json()) as { hasCustomToken: boolean; hasEnvFallback: boolean };
+      expect(getBody.hasCustomToken).toBe(true);
+      expect(getBody.hasEnvFallback).toBe(false);
+
+      // DELETE must refuse with 400 to prevent lockout
+      const delRes = await app.request(
+        "/api/admin/settings/auth-token",
+        {
+          method: "DELETE",
+          headers: { Authorization: "Bearer kv-only-master-pass" },
+        },
+        env
+      );
+      expect(delRes.status).toBe(400);
+
+      // Original KV token still works
+      const stillWorks = await app.request(
+        "/api/admin/settings/auth-token",
+        { headers: { Authorization: "Bearer kv-only-master-pass" } },
+        env
+      );
+      expect(stillWorks.status).toBe(200);
+    });
+  });
 });

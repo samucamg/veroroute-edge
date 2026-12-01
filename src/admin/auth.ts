@@ -3,9 +3,28 @@ import { getAdminConfig } from "./store";
 import type { EnvBindings } from "@/types/provider";
 
 // AUTH_TOKEN resolution order:
-//   1. cfg.authToken stored in Cloudflare KV (set via admin panel)  — survives redeploys
-//   2. c.env.AUTH_TOKEN from wrangler.toml [vars]                   — default "admin" on fresh install
-// This ensures a custom password configured by the user is never reset by a GitHub Sync/fork rebuild.
+//   1. cfg.authToken stored in Cloudflare KV (OMNI_KEYS) — set via First-Run Setup or admin panel; survives redeploys/sync
+//   2. c.env.AUTH_TOKEN from Worker Variables/Secrets or .dev.vars
+// If both are absent, protected routes fail closed (401) until First-Run Setup or AUTH_TOKEN configuration.
+
+export interface AuthSetupState {
+  configured: boolean;
+  hasKvToken: boolean;
+  hasEnvToken: boolean;
+  hasKV: boolean;
+}
+
+export async function getAuthSetupState(env: EnvBindings): Promise<AuthSetupState> {
+  const cfg = await getAdminConfig(env);
+  const hasKvToken = Boolean(cfg.authToken && cfg.authToken.trim());
+  const hasEnvToken = Boolean(env.AUTH_TOKEN && env.AUTH_TOKEN.trim());
+  return {
+    configured: hasKvToken || hasEnvToken,
+    hasKvToken,
+    hasEnvToken,
+    hasKV: Boolean(env.OMNI_KEYS),
+  };
+}
 
 export type AuthPrincipal =
   | { kind: "master"; id: "master" }
@@ -30,7 +49,8 @@ export async function resolvePrincipal(
   // KV-stored token takes precedence; falls back to wrangler.toml env var.
   // getAdminConfig has a 5-second in-memory cache, so KV is not hit on every request.
   const cfg = await getAdminConfig(c.env);
-  const master = (cfg.authToken && cfg.authToken.trim()) || c.env.AUTH_TOKEN;
+  const envToken = c.env.AUTH_TOKEN?.trim() || "";
+  const master = (cfg.authToken && cfg.authToken.trim()) || envToken;
   if (!master) return null;
 
   if (token && token === master) {
