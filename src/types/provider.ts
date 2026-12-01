@@ -4,6 +4,7 @@
 
 export type ProviderId =
   | "openai"
+  | "anthropic"
   | "azure"
   | "bedrock"
   | "alibaba"
@@ -116,6 +117,7 @@ export interface EnvBindings {
 
   // Chaves de Provedores Corporativos & Populares
   OPENAI_API_KEYS?: string;
+  ANTHROPIC_API_KEYS?: string;
   AZURE_OPENAI_API_KEYS?: string;
   AZURE_OPENAI_ENDPOINT?: string;
   BEDROCK_API_KEYS?: string;

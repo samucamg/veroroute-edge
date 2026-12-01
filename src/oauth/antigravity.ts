@@ -65,7 +65,7 @@ export async function exchangeAntigravityCode(
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
       Accept: "application/json",
-      "User-Agent": "Antigravity-CLI/2.5.0",
+      "User-Agent": ANTIGRAVITY_PUBLIC_CONFIG.userAgent,
     },
     body: new URLSearchParams(bodyParams),
   });
@@ -158,7 +158,7 @@ export async function refreshAntigravityToken(
   refreshToken: string,
   clientId = ANTIGRAVITY_PUBLIC_CONFIG.clientId,
   clientSecret = ANTIGRAVITY_PUBLIC_CONFIG.clientSecret
-): Promise<{ access_token: string; expires_at: number }> {
+): Promise<{ access_token: string; expires_at: number; refresh_token?: string }> {
   const bodyParams: Record<string, string> = {
     grant_type: "refresh_token",
     client_id: clientId,
@@ -171,7 +171,7 @@ export async function refreshAntigravityToken(
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
       Accept: "application/json",
-      "User-Agent": "Antigravity-CLI/2.5.0",
+      "User-Agent": ANTIGRAVITY_PUBLIC_CONFIG.userAgent,
     },
     body: new URLSearchParams(bodyParams),
   });
@@ -181,10 +181,15 @@ export async function refreshAntigravityToken(
     throw new Error(`Falha ao renovar token do Antigravity: ${response.status} - ${errText}`);
   }
 
-  const data = (await response.json()) as { access_token: string; expires_in?: number };
+  const data = (await response.json()) as {
+    access_token: string;
+    refresh_token?: string;
+    expires_in?: number;
+  };
   return {
     access_token: data.access_token,
     expires_at: Date.now() + (data.expires_in || 3600) * 1000 - 60000,
+    ...(data.refresh_token ? { refresh_token: data.refresh_token } : {}),
   };
 }
 
@@ -192,15 +197,19 @@ export async function refreshAntigravityToken(
  * Consulta a API do Google Cloud Code Assist para descobrir o projeto Companion ativo
  */
 export async function discoverCompanionProject(accessToken: string): Promise<string> {
+  const timeoutSignal = () =>
+    typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(8000) : undefined;
   const url = `${ANTIGRAVITY_PUBLIC_CONFIG.runtimeBaseUrl}${ANTIGRAVITY_PUBLIC_CONFIG.loadCodeAssistPath}`;
   const response = await fetch(url, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
-      "User-Agent": "Antigravity-CLI/2.5.0",
+      Accept: "application/json",
+      "User-Agent": ANTIGRAVITY_PUBLIC_CONFIG.userAgent,
     },
     body: JSON.stringify({ metadata: { ideType: "ANTIGRAVITY", platform: "LINUX" } }),
+    signal: timeoutSignal(),
   });
 
   if (!response.ok) {
@@ -211,9 +220,11 @@ export async function discoverCompanionProject(accessToken: string): Promise<str
       headers: {
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
-        "User-Agent": "Antigravity-CLI/2.5.0",
+        Accept: "application/json",
+        "User-Agent": ANTIGRAVITY_PUBLIC_CONFIG.userAgent,
       },
       body: JSON.stringify({ tierId: "free-tier" }),
+      signal: timeoutSignal(),
     });
 
     if (!onboardRes.ok) {
@@ -241,12 +252,25 @@ function extractProjectId(data: any): string {
 /**
  * Obtém ou atualiza o Access Token válido do Antigravity fazendo rodízio pelas contas (Multi-Account)
  */
+export async function invalidateAntigravityAccessCache(
+  env: EnvBindings,
+  rawApiKeyOrRefreshToken: string
+): Promise<void> {
+  if (!env.OMNI_CACHE || !rawApiKeyOrRefreshToken) return;
+  const parsed = parseAntigravityCredential(rawApiKeyOrRefreshToken);
+  const rt = parsed.refreshToken || rawApiKeyOrRefreshToken.trim();
+  if (!rt) return;
+  const cacheKey = await antigravityAccessCacheKey(rt);
+  await env.OMNI_CACHE.delete(cacheKey).catch(() => {});
+}
+
 export async function getValidAntigravityAccessToken(
   env: EnvBindings,
   // A cascata passa a conta que ela mesma escolheu. Sem isso o rodízio avançava
   // duas posições por requisição (com 2 contas, sempre a mesma era usada) e o
   // cooldown aplicado pela cascata caía na conta errada.
-  preselected?: { apiKey: string }
+  preselected?: { apiKey: string },
+  options?: { forceRefresh?: boolean }
 ): Promise<{ accessToken: string; projectId: string }> {
   const { clientId, clientSecret } = await getAntigravityOAuthCredentials(env);
 
@@ -259,7 +283,7 @@ export async function getValidAntigravityAccessToken(
   }
 
   // Fallback para as variáveis de ambiente clássicas
-  if (!credential.apiKey && env.ANTIGRAVITY_ACCESS_TOKEN) {
+  if (!credential.apiKey && env.ANTIGRAVITY_ACCESS_TOKEN && !(options?.forceRefresh && env.ANTIGRAVITY_REFRESH_TOKEN)) {
     return {
       accessToken: env.ANTIGRAVITY_ACCESS_TOKEN,
       projectId: env.ANTIGRAVITY_PROJECT_ID || ANTIGRAVITY_PUBLIC_CONFIG.defaultProjectId,
@@ -285,12 +309,16 @@ export async function getValidAntigravityAccessToken(
   if (env.OMNI_CACHE && refreshToken) {
     const cacheKey = await antigravityAccessCacheKey(refreshToken);
 
-    const cached = await env.OMNI_CACHE.get(cacheKey);
-    if (cached) {
-      return { accessToken: cached, projectId };
+    if (options?.forceRefresh) {
+      await env.OMNI_CACHE.delete(cacheKey).catch(() => {});
+    } else {
+      const cached = await env.OMNI_CACHE.get(cacheKey);
+      if (cached) {
+        return { accessToken: cached, projectId };
+      }
     }
 
-    // Se não está no cache, renova
+    // Se não está no cache (ou forceRefresh), renova
     const renewed = await refreshAntigravityToken(refreshToken, clientId, clientSecret || env.ANTIGRAVITY_CLIENT_SECRET);
     if (!projectId) {
       projectId = await discoverCompanionProject(renewed.access_token).catch(() => "");
@@ -316,6 +344,83 @@ export interface AntigravityAccountSummary {
   projectId: string;
   maskedToken: string;
   connectedAt: string;
+  modelsCount?: number;
+  modelsAt?: string;
+  models?: string[];
+}
+
+export interface AntigravityAccountModelsSnapshot {
+  models: string[];
+  modelsAt: string;
+}
+
+export function antigravityAccountModelsCacheKey(accountId: string): string {
+  return `agy_models_${accountId}`;
+}
+
+export async function readAntigravityAccountModels(
+  env: EnvBindings,
+  accountId: string
+): Promise<AntigravityAccountModelsSnapshot | null> {
+  if (!env.OMNI_CACHE || !accountId) return null;
+  try {
+    const raw = await env.OMNI_CACHE.get(antigravityAccountModelsCacheKey(accountId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AntigravityAccountModelsSnapshot>;
+    if (!Array.isArray(parsed.models)) return null;
+    return {
+      models: parsed.models.filter((m): m is string => typeof m === "string" && m.length > 0),
+      modelsAt: typeof parsed.modelsAt === "string" ? parsed.modelsAt : new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function saveAntigravityAccountModels(
+  env: EnvBindings,
+  accountId: string,
+  models: string[],
+  modelsAt = new Date().toISOString()
+): Promise<void> {
+  if (!env.OMNI_CACHE || !accountId) return;
+  const clean = Array.from(new Set(models.filter((m) => typeof m === "string" && m.trim().length > 0)));
+  await env.OMNI_CACHE.put(
+    antigravityAccountModelsCacheKey(accountId),
+    JSON.stringify({ models: clean, modelsAt }),
+    { expirationTtl: 86400 }
+  ).catch(() => {});
+}
+
+export async function deleteAntigravityAccountModels(
+  env: EnvBindings,
+  accountId: string
+): Promise<void> {
+  if (!env.OMNI_CACHE || !accountId) return;
+  await env.OMNI_CACHE.delete(antigravityAccountModelsCacheKey(accountId)).catch(() => {});
+}
+
+export async function resolveAntigravityAccountById(
+  env: EnvBindings,
+  accountId: string
+): Promise<{ index: number; id: string; apiKey: string; email: string; projectId: string } | null> {
+  const target = (accountId || "").trim();
+  if (!target) return null;
+  const creds = await getStoredProviderCredentials(env, "antigravity");
+  for (let i = 0; i < creds.length; i++) {
+    const parsed = parseAntigravityCredential(creds[i].apiKey);
+    const id = parsed.refreshToken ? (await sha256Hex(parsed.refreshToken)).substring(0, 12) : `idx_${i}`;
+    if (id === target) {
+      return {
+        index: i,
+        id,
+        apiKey: creds[i].apiKey,
+        email: parsed.email,
+        projectId: parsed.projectId || ANTIGRAVITY_PUBLIC_CONFIG.defaultProjectId,
+      };
+    }
+  }
+  return null;
 }
 
 /**
@@ -347,6 +452,7 @@ export async function upsertAntigravityAccount(
   });
   if (!replaced) updated.push({ apiKey: payload });
   await setStoredProviderCredentials(env, "antigravity", updated);
+  await (await import("@/admin/liveCatalog")).invalidateLiveModelsCache(env, "antigravity").catch(() => {});
 }
 
 /**
@@ -386,6 +492,7 @@ export async function listAntigravityAccounts(env: EnvBindings): Promise<Antigra
     }
 
     const id = parsed.refreshToken ? (await sha256Hex(parsed.refreshToken)).substring(0, 12) : `idx_${i}`;
+    const cachedModels = await readAntigravityAccountModels(env, id);
     summaries.push({
       index: i,
       id,
@@ -393,6 +500,13 @@ export async function listAntigravityAccounts(env: EnvBindings): Promise<Antigra
       projectId,
       maskedToken: parsed.refreshToken ? maskSecret(parsed.refreshToken) : "****",
       connectedAt: parsed.connectedAt,
+      ...(cachedModels
+        ? {
+            modelsCount: cachedModels.models.length,
+            modelsAt: cachedModels.modelsAt,
+            models: cachedModels.models,
+          }
+        : {}),
     });
   }
 
@@ -414,11 +528,14 @@ export async function removeAntigravityAccounts(
   if (creds.length === 0) return { removed: 0, accounts: [] };
 
   const toDeleteTokens: string[] = [];
+  const toDeleteIds: string[] = [];
   let remaining = creds;
 
   if (target.all) {
-    for (const c of creds) {
-      const p = parseAntigravityCredential(c.apiKey);
+    for (let i = 0; i < creds.length; i++) {
+      const p = parseAntigravityCredential(creds[i].apiKey);
+      const cid = p.refreshToken ? (await sha256Hex(p.refreshToken)).substring(0, 12) : `idx_${i}`;
+      toDeleteIds.push(cid);
       if (p.refreshToken) toDeleteTokens.push(p.refreshToken);
     }
     remaining = [];
@@ -430,6 +547,7 @@ export async function removeAntigravityAccounts(
       const matchById = typeof target.id === "string" && target.id.trim() !== "" && cid === target.id.trim();
       const matchByIndex = typeof target.index === "number" && Number.isInteger(target.index) && i === target.index;
       if (matchById || matchByIndex) {
+        toDeleteIds.push(cid);
         if (p.refreshToken) toDeleteTokens.push(p.refreshToken);
       } else {
         kept.push(creds[i]);
@@ -442,13 +560,15 @@ export async function removeAntigravityAccounts(
   if (removed > 0) {
     await setStoredProviderCredentials(env, "antigravity", remaining);
     if (env.OMNI_CACHE) {
-      await Promise.all(
-        toDeleteTokens.map(async (rt) => {
+      await Promise.all([
+        ...toDeleteTokens.map(async (rt) => {
           const ck = await antigravityAccessCacheKey(rt);
           await env.OMNI_CACHE!.delete(ck).catch(() => {});
-        })
-      );
+        }),
+        ...toDeleteIds.map((cid) => deleteAntigravityAccountModels(env, cid)),
+      ]);
     }
+    await (await import("@/admin/liveCatalog")).invalidateLiveModelsCache(env, "antigravity").catch(() => {});
   }
 
   const accounts = await listAntigravityAccounts(env);

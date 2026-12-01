@@ -1,6 +1,8 @@
 import { dispatchSearch } from "@/search/dispatcher";
 import { fetchWithJinaReader } from "@/search/jina";
-import { PROVIDER_REGISTRY } from "@/config/providers";
+import { getAdminConfig } from "@/admin/store";
+import { getLiveModelsCatalog } from "@/admin/liveCatalog";
+import { listAllAvailableModels } from "@/config/modelRegistry";
 import type { EnvBindings } from "@/types/provider";
 
 /**
@@ -77,11 +79,14 @@ export async function executeMcpTool(
     }
 
     case "list_providers": {
+      const adminCfg = await getAdminConfig(env);
+      const liveCatalog = await getLiveModelsCatalog(env, adminCfg, { refreshIfMissing: true });
+      const models = listAllAvailableModels(adminCfg, liveCatalog.forRegistry);
       return {
         content: [
           {
             type: "text",
-            text: JSON.stringify(PROVIDER_REGISTRY, null, 2),
+            text: JSON.stringify(models, null, 2),
           },
         ],
       };

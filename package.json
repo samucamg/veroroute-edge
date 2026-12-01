@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && npm run check:dashboard",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check:dashboard": "tsx scripts/check-dashboard.ts"
+    "check:dashboard": "tsx scripts/check-dashboard.ts",
+    "lint": "oxlint src"
   },
   "keywords": [
     "veroroute",
@@ -34,6 +35,7 @@
     "@cloudflare/workers-types": "^4.20250224.0",
     "@esbuild/linux-x64": "^0.28.2",
     "@types/node": "^26.6.1",
+    "oxlint": "^1.96.0",
     "tsx": "^4.23.13",
     "typescript": "^5.7.3",
     "vite": "^8.3.0",

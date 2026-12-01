@@ -21,6 +21,11 @@ export interface ModelPricing {
   free_tier: boolean;
 }
 
+export type LiveProviderModelsInput = {
+  models: string[];
+  verifiedAt?: string;
+};
+
 export interface ModelEntry {
   providerId: string;
   modelId: string;
@@ -97,7 +102,6 @@ export const STATIC_PROVIDER_CATALOGS: Record<string, string[]> = {
   // Google AI Studio — modelos atualizados em 2026-10
   gemini: [
     "gemini-3.8-flash",
-    "gemini-3.8-pro",
     "gemini-2.5-pro",
     "gemini-2.5-flash",
     "gemini-2.5-flash-thinking-preview",
@@ -159,7 +163,6 @@ export const STATIC_PROVIDER_CATALOGS: Record<string, string[]> = {
     "llama3.3-70b",
     "llama3.1-8b",
     "gpt-oss-120b",
-    "qwen-3.8-27b",
   ],
   sambanova: [
     "Meta-Llama-3.3-70B-Instruct",
@@ -168,14 +171,10 @@ export const STATIC_PROVIDER_CATALOGS: Record<string, string[]> = {
   openrouter: [
     "meta-llama/llama-3.3-70b-instruct:free",
     "deepseek/deepseek-r1:free",
-    "deepseek/deepseek-v4.1-flash",
-    "inclusionai/ling-3.0-flash-vl:free",
   ],
   deepseek: [
     "deepseek-chat",
     "deepseek-reasoner",
-    "deepseek-flash",
-    "deepseek-v4-pro",
   ],
   mistral: [
     "mistral-large-latest",
@@ -297,7 +296,8 @@ export function enrichModelMetadata(
   verifiedAt?: string
 ): ModelEntry {
   const provCfg = PROVIDER_REGISTRY[normalizeProviderId(providerId)];
-  const cleanId = modelId.replace(new RegExp(`^${providerId}/`), "");
+  const prefix = providerId + "/";
+  const cleanId = modelId.startsWith(prefix) ? modelId.slice(prefix.length) : modelId;
   const meta = MODEL_METADATA[cleanId] || MODEL_METADATA[modelId] || {};
 
   const pricing: ModelPricing = meta.pricing || {
@@ -328,7 +328,26 @@ export function enrichModelMetadata(
  * Retorna a lista completa consolidada de todos os modelos disponíveis no sistema,
  * respeitando estados do AdminConfig (provedores desabilitados, modelos desabilitados ou removidos).
  */
-export function listAllAvailableModels(adminCfg?: AdminConfig): ModelEntry[] {
+function resolveLiveModelsEntry(
+  liveCatalog: Record<string, LiveProviderModelsInput | string[]> | undefined,
+  providerId: string
+): LiveProviderModelsInput | null {
+  if (!liveCatalog) return null;
+  const raw = liveCatalog[providerId];
+  if (!raw) return null;
+  if (Array.isArray(raw)) {
+    return raw.length > 0 ? { models: raw } : null;
+  }
+  if (Array.isArray(raw.models) && raw.models.length > 0) {
+    return { models: raw.models, verifiedAt: raw.verifiedAt };
+  }
+  return null;
+}
+
+export function listAllAvailableModels(
+  adminCfg?: AdminConfig,
+  liveCatalog?: Record<string, LiveProviderModelsInput | string[]>
+): ModelEntry[] {
   const entries: ModelEntry[] = [];
   const seen = new Set<string>();
 
@@ -350,7 +369,9 @@ export function listAllAvailableModels(adminCfg?: AdminConfig): ModelEntry[] {
   for (const [pId, prov] of Object.entries(PROVIDER_REGISTRY)) {
     if (!isProviderEnabled(pId)) continue;
 
-    const baseModels = prov.models?.length > 0 ? prov.models : getStaticCatalog(pId);
+    const live = resolveLiveModelsEntry(liveCatalog, pId);
+    const liveSet = live ? new Set(live.models) : null;
+    const baseModels = live ? live.models : (prov.models?.length > 0 ? prov.models : getStaticCatalog(pId));
     const customList = adminCfg?.customModels?.[pId] || [];
     const allModels = Array.from(new Set([...baseModels, ...customList]));
 
@@ -359,7 +380,14 @@ export function listAllAvailableModels(adminCfg?: AdminConfig): ModelEntry[] {
       const dedupeKey = `${pId}:${mId}`;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
-      entries.push(enrichModelMetadata(pId, mId, customList.includes(mId) ? "custom" : "static"));
+      const source: "upstream" | "static" | "custom" = liveSet?.has(mId)
+        ? "upstream"
+        : customList.includes(mId)
+          ? "custom"
+          : "static";
+      entries.push(
+        enrichModelMetadata(pId, mId, source, source === "upstream" ? live?.verifiedAt : undefined)
+      );
     }
   }
 
@@ -367,19 +395,24 @@ export function listAllAvailableModels(adminCfg?: AdminConfig): ModelEntry[] {
   if (adminCfg?.customProviders) {
     for (const [cpId, cp] of Object.entries(adminCfg.customProviders)) {
       if (!isProviderEnabled(cpId)) continue;
+      const live = resolveLiveModelsEntry(liveCatalog, cpId);
+      const liveSet = live ? new Set(live.models) : null;
+      const baseModels = live ? live.models : (cp.models || []);
       const customList = adminCfg.customModels?.[cpId] || [];
-      const allModels = Array.from(new Set([...(cp.models || []), ...customList]));
+      const allModels = Array.from(new Set([...baseModels, ...customList]));
 
       for (const mId of allModels) {
         if (!isModelEnabled(cpId, mId)) continue;
         const dedupeKey = `${cpId}:${mId}`;
         if (seen.has(dedupeKey)) continue;
         seen.add(dedupeKey);
+        const source: "upstream" | "custom" = liveSet?.has(mId) ? "upstream" : "custom";
 
         entries.push({
           providerId: cpId,
           modelId: mId,
-          source: "custom",
+          source,
+          ...(source === "upstream" && live?.verifiedAt ? { verifiedAt: live.verifiedAt } : {}),
           pricing: {
             input_per_million: cp.costPerMillionInput ?? 0,
             output_per_million: cp.costPerMillionOutput ?? 0,

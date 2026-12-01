@@ -897,7 +897,10 @@ curl -X POST https://seu-worker.workers.dev/v1/search \\
         <div class="card-title">🧪 Playground Interativo de Testes</div>
         <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
           <div>
-            <label style="font-size: 0.85rem; color: var(--text-muted);">Modelo / Combo:</label>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem;">
+              <label style="font-size: 0.85rem; color: var(--text-muted);">Modelo / Combo:</label>
+              <button type="button" class="btn btn-secondary" style="padding:0.15rem 0.45rem; font-size:0.7rem;" onclick="populatePlaygroundModels(true)" title="Atualizar lista de modelos da API upstream">🔄 Live</button>
+            </div>
             <select id="chat-model">
               <option value="">Carregando modelos e combos...</option>
             </select>
@@ -942,7 +945,7 @@ curl -X POST https://seu-worker.workers.dev/v1/search \\
         <h4 style="margin: 1rem 0 0.5rem 0;">1. Cursor IDE</h4>
         <div class="code-box">
 URL Base: https://seu-worker.workers.dev/v1
-API Key: qualquer-texto (ou seu AUTH_TOKEN se configurado)
+API Key: sua chave virtual sk-vr-... ou seu AUTH_TOKEN
 Modelos: omni-free, omni-code, 1min/gpt-4o, qwen-max, gemini-2.5-flash
         </div>
 
@@ -1029,9 +1032,10 @@ dsh --model combo-super-payload
           Gerencie dinamicamente provedores, chaves de API para balanceamento e modelos. Todas as alterações são persistidas no Cloudflare KV.
         </p>
 
-        <div style="margin-bottom: 1.5rem;">
+        <div style="margin-bottom: 1.5rem; display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
           <button class="btn" onclick="loadAdmin()">🔄 Recarregar Painel</button>
-          <span id="admin-status" style="color: var(--text-muted); font-size: 0.85rem; margin-left: 0.75rem;"></span>
+          <button class="btn btn-secondary" onclick="loadAdmin(true)" title="Forçar descoberta em tempo real nas APIs upstream">🔄 Atualizar Modelos (Live)</button>
+          <span id="admin-status" style="color: var(--text-muted); font-size: 0.85rem; margin-left: 0.25rem;"></span>
         </div>
 
         <div class="provider-grid" id="admin-provider-grid">
@@ -1175,7 +1179,7 @@ dsh --model combo-super-payload
         <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 0.75rem; line-height: 1.5;">
           O usuário mestre do VeroRoute Edge é fixo como <strong><code>admin</code></strong>.
           Defina aqui a sua senha personalizada, que será gravada no <strong>Cloudflare KV</strong> e sincronizada no seu navegador.
-          Ela <strong>sobrevive a qualquer redeploy, atualização de código ou Sync Fork do GitHub</strong>, tendo prioridade absoluta sobre o valor do <code>wrangler.toml</code>.
+          Ela <strong>sobrevive a qualquer redeploy, atualização de código ou Sync Fork do GitHub</strong>, tendo prioridade absoluta sobre a variável/secret <code>AUTH_TOKEN</code> configurada no Cloudflare Worker.
         </p>
         <div style="background: rgba(56, 189, 248, 0.05); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 8px; padding: 0.6rem 0.85rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.75rem;">
           <span style="font-size: 0.82rem; color: var(--text-muted);">Usuário Mestre:</span>
@@ -1188,7 +1192,7 @@ dsh --model combo-super-payload
             <input type="password" id="server-auth-token-input" placeholder="Digite a nova senha do admin..." style="width:100%; font-family:monospace;" oninput="checkAuthTokenStrength(this.value)">
           </div>
           <button class="btn" onclick="saveServerAuthToken()" style="white-space:nowrap;">💾 Salvar Nova Senha no KV</button>
-          <button class="btn btn-secondary" onclick="resetServerAuthToken()" style="white-space:nowrap; color:var(--rose); border-color:rgba(244,63,94,0.3);" title="Remove a senha customizada do KV e volta ao padrão 'admin'">🗑️ Restaurar Padrão (admin)</button>
+          <button id="btn-reset-auth-token" class="btn btn-secondary" onclick="resetServerAuthToken()" style="display:none; white-space:nowrap; color:var(--rose); border-color:rgba(244,63,94,0.3);" title="Remove a senha customizada do KV e volta a usar a variável AUTH_TOKEN configurada no Worker">🗑️ Usar AUTH_TOKEN do Worker</button>
         </div>
         <div id="server-auth-token-strength" style="font-size:0.78rem; color:var(--text-muted); margin-bottom:0.5rem;"></div>
         <div id="server-auth-token-info" style="font-size:0.8rem; color:var(--text-muted); margin-top:0.25rem;"></div>
@@ -1319,9 +1323,9 @@ dsh --model combo-super-payload
 
   <!-- MODAL: AUTENTICAÇÃO DO ADMINISTRADOR -->
   <div id="modal-admin-auth" class="modal-overlay">
-    <div class="modal-card" style="max-width: 440px; width: 92%;">
+    <div class="modal-card" style="max-width: 460px; width: 92%;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
-        <h3 style="margin: 0; font-size: 1.15rem; color: #fff; display: flex; align-items: center; gap: 0.5rem;">
+        <h3 id="admin-auth-title" style="margin: 0; font-size: 1.15rem; color: #fff; display: flex; align-items: center; gap: 0.5rem;">
           <span>🔒</span> Login do Administrador
         </h3>
         <button type="button" class="btn btn-secondary" style="padding: 0.25rem 0.6rem; font-size: 0.85rem;" onclick="closeAdminAuthModal()">✕</button>
@@ -1333,35 +1337,50 @@ dsh --model combo-super-payload
         <span style="font-family: monospace; font-weight: 700; color: var(--primary); background: rgba(56, 189, 248, 0.15); padding: 0.15rem 0.55rem; border-radius: 4px; font-size: 0.88rem;">admin <span style="font-size: 0.72rem; font-weight: 400; color: var(--text-muted);">(fixo)</span></span>
       </div>
 
-      <p style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 0.8rem;">
-        Insira a senha do administrador para autenticar e gerenciar provedores, modelos, chaves e combos.
+      <p id="admin-auth-desc" style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 0.8rem;">
+        Insira a senha do administrador (<code>AUTH_TOKEN</code>) para autenticar e gerenciar provedores, modelos, chaves e combos.
       </p>
-      <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25); padding: 0.55rem 0.75rem; border-radius: 6px; margin-bottom: 1.1rem;">
-        <span style="color: var(--amber); font-size: 0.75rem;"><strong>Dica:</strong> Em instalações novas, a senha inicial é <code>admin</code>. Para alterá-la, use a aba <em>Administração</em>.</span>
+      <div id="admin-auth-hint" style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); padding: 0.65rem 0.8rem; border-radius: 6px; margin-bottom: 1.1rem; font-size: 0.78rem; color: var(--text-muted); line-height: 1.45;">
+        Use a senha definida no primeiro acesso (KV) ou a variável <code>AUTH_TOKEN</code> configurada no Cloudflare Worker.
       </div>
 
-      <div style="margin-bottom: 1rem;">
-        <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.4rem;">
-          Senha do Administrador:
-        </label>
-        <div style="position: relative; display: flex; align-items: center;">
-          <input type="password" id="admin-auth-input" placeholder="Digite a senha (padrão: admin)..." style="width: 100%; padding-right: 2.5rem; font-size: 0.85rem; font-family: monospace;" onkeydown="if(event.key==='Enter') submitAdminAuthModal()" />
-          <button type="button" onclick="toggleAdminAuthVisibility()" style="position: absolute; right: 0.6rem; background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1rem;" title="Mostrar / Ocultar">👁️</button>
+      <div id="admin-auth-fields">
+        <div style="margin-bottom: 0.85rem;">
+          <label id="admin-auth-label" style="display: block; font-size: 0.8rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.4rem;">
+            Senha do Administrador (AUTH_TOKEN):
+          </label>
+          <div style="position: relative; display: flex; align-items: center;">
+            <input type="password" id="admin-auth-input" placeholder="Digite sua senha (AUTH_TOKEN)..." style="width: 100%; padding-right: 2.5rem; font-size: 0.85rem; font-family: monospace;" oninput="updateModalAuthStrength(this.value)" onkeydown="if(event.key==='Enter') submitAdminAuthModal()" />
+            <button type="button" onclick="toggleAdminAuthVisibility()" style="position: absolute; right: 0.6rem; background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1rem;" title="Mostrar / Ocultar">👁️</button>
+          </div>
+          <div id="admin-auth-strength" style="font-size: 0.75rem; margin-top: 0.35rem; display: none;"></div>
         </div>
-        <div id="admin-auth-error" style="color: var(--rose); font-size: 0.75rem; margin-top: 0.4rem; display: none;"></div>
-      </div>
 
-      <div style="margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.5rem;">
-        <input type="checkbox" id="admin-auth-remember" checked style="cursor: pointer;" />
-        <label for="admin-auth-remember" style="font-size: 0.78rem; color: var(--text-muted); cursor: pointer;">
-          Lembrar autenticação neste navegador permanentemente
-        </label>
+        <div id="admin-auth-confirm-group" style="margin-bottom: 0.85rem; display: none;">
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #cbd5e1; margin-bottom: 0.4rem;">
+            Confirmar Senha do Administrador:
+          </label>
+          <div style="position: relative; display: flex; align-items: center;">
+            <input type="password" id="admin-auth-confirm-input" placeholder="Repita a senha criada..." style="width: 100%; padding-right: 2.5rem; font-size: 0.85rem; font-family: monospace;" onkeydown="if(event.key==='Enter') submitAdminAuthModal()" />
+            <button type="button" onclick="toggleAdminAuthConfirmVisibility()" style="position: absolute; right: 0.6rem; background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 1rem;" title="Mostrar / Ocultar">👁️</button>
+          </div>
+        </div>
+
+        <div id="admin-auth-error" style="color: var(--rose); font-size: 0.75rem; margin-bottom: 0.85rem; display: none;"></div>
+
+        <div style="margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.5rem;">
+          <input type="checkbox" id="admin-auth-remember" checked style="cursor: pointer;" />
+          <label for="admin-auth-remember" style="font-size: 0.78rem; color: var(--text-muted); cursor: pointer;">
+            Lembrar autenticação neste navegador permanentemente
+          </label>
+        </div>
       </div>
 
       <div style="display: flex; justify-content: flex-end; align-items: center; gap: 0.5rem; border-top: 1px solid var(--card-border); padding-top: 0.85rem;">
         <button type="button" id="admin-auth-logout-btn" class="btn btn-secondary" onclick="logoutAdmin()" style="display: none; color: var(--rose); border-color: rgba(244,63,94,0.3); margin-right: auto;">🚪 Desconectar</button>
         <button type="button" class="btn btn-secondary" onclick="closeAdminAuthModal()">Cancelar</button>
-        <button type="button" class="btn" style="background: linear-gradient(135deg, var(--primary), var(--secondary));" onclick="submitAdminAuthModal()">Entrar / Salvar</button>
+        <button type="button" id="admin-auth-reload-btn" class="btn" style="display: none; background: linear-gradient(135deg, var(--primary), var(--secondary));" onclick="window.location.reload()">🔄 Recarregar Página</button>
+        <button type="button" id="admin-auth-submit-btn" class="btn" style="background: linear-gradient(135deg, var(--primary), var(--secondary));" onclick="submitAdminAuthModal()">Entrar / Salvar</button>
       </div>
     </div>
   </div>
@@ -1423,7 +1442,7 @@ dsh --model combo-super-payload
               + Adicionar Todos
             </button>
             <button type="button" id="mpm-btn-fetch" class="btn btn-secondary" style="padding: 0.25rem 0.65rem; font-size: 0.72rem;" onclick="fetchAvailableModels()">
-              🔄 Recarregar
+              🔍 Buscar modelos reais (/models)
             </button>
             <button type="button" id="mpm-btn-test" class="btn btn-secondary" style="padding: 0.25rem 0.65rem; font-size: 0.72rem; color: var(--emerald); border-color: rgba(16, 185, 129, 0.3);" onclick="testProviderModels()">
               ⚡ Testar Modelos
@@ -1800,6 +1819,8 @@ git push origin master
     }
 
     var pendingAuthResolvers = [];
+    var authSetupMode = false;
+    var authCanBootstrap = false;
 
     function getAdminToken() {
       return sessionStorage.getItem('vr_admin_token') || localStorage.getItem('vr_admin_token') || '';
@@ -1848,14 +1869,137 @@ git push origin master
       }
     }
 
-    function openAdminAuthModal() {
+    async function fetchAuthSetupStatus() {
+      try {
+        var res = await fetch('/api/auth/status');
+        if (!res.ok) return { configured: true, needsSetup: false, canBootstrap: false };
+        var data = await res.json();
+        return {
+          configured: Boolean(data.configured),
+          needsSetup: Boolean(data.needsSetup),
+          canBootstrap: Boolean(data.canBootstrap)
+        };
+      } catch (e) {
+        return { configured: true, needsSetup: false, canBootstrap: false };
+      }
+    }
+
+    function renderStrengthBadge(el, val) {
+      if (!el) return;
+      if (!val) { el.innerText = ''; return; }
+      if (val.length < 4) { el.style.color = 'var(--rose)'; el.innerText = '\u274c Muito curto (mínimo 4 caracteres)'; return; }
+      if (val.length < 8) { el.style.color = 'var(--amber)'; el.innerText = '\u26a0\ufe0f Fraco — considere algo maior'; return; }
+      if (val.length >= 16 || /[^a-z0-9]/i.test(val)) { el.style.color = 'var(--emerald)'; el.innerText = '\u2705 Forte'; return; }
+      el.style.color = 'var(--primary)'; el.innerText = '\ud83d\udd10 Razoável';
+    }
+
+    function updateModalAuthStrength(val) {
+      var el = document.getElementById('admin-auth-strength');
+      if (!el) return;
+      if (!authSetupMode || !authCanBootstrap || !val) {
+        el.style.display = 'none';
+        el.innerText = '';
+        return;
+      }
+      el.style.display = 'block';
+      renderStrengthBadge(el, val);
+    }
+
+    function applyAdminAuthModalMode(status) {
+      var titleEl = document.getElementById('admin-auth-title');
+      var descEl = document.getElementById('admin-auth-desc');
+      var hintEl = document.getElementById('admin-auth-hint');
+      var labelEl = document.getElementById('admin-auth-label');
       var input = document.getElementById('admin-auth-input');
+      var confirmGroup = document.getElementById('admin-auth-confirm-group');
+      var confirmInput = document.getElementById('admin-auth-confirm-input');
+      var strengthEl = document.getElementById('admin-auth-strength');
+      var fieldsEl = document.getElementById('admin-auth-fields');
+      var submitBtn = document.getElementById('admin-auth-submit-btn');
+      var reloadBtn = document.getElementById('admin-auth-reload-btn');
+      var logoutBtn = document.getElementById('admin-auth-logout-btn');
+
+      authSetupMode = Boolean(status && status.needsSetup);
+      authCanBootstrap = Boolean(status && status.canBootstrap);
+
+      if (authSetupMode && authCanBootstrap) {
+        if (titleEl) titleEl.innerHTML = '<span>🚀</span> Primeiro Acesso — Criar Senha do Admin';
+        if (descEl) descEl.innerHTML = 'Esta instância ainda não possui senha configurada. Crie agora a senha mestre do usuário <code>admin</code>.';
+        if (hintEl) {
+          hintEl.style.background = 'rgba(16, 185, 129, 0.1)';
+          hintEl.style.borderColor = 'rgba(16, 185, 129, 0.35)';
+          hintEl.style.color = '#a7f3d0';
+          hintEl.innerHTML = '<strong>Instalação nova detectada!</strong> Por segurança, não existe senha padrão pré-configurada. A senha criada abaixo será salva no <strong>Cloudflare KV</strong> e sobreviverá a atualizações.';
+        }
+        if (labelEl) labelEl.innerText = 'Crie a Senha do Administrador (mín. 4 caracteres):';
+        if (input) {
+          input.value = '';
+          input.placeholder = 'Crie uma senha forte (mín. 4 caracteres)...';
+        }
+        if (confirmGroup) confirmGroup.style.display = 'block';
+        if (confirmInput) confirmInput.value = '';
+        if (fieldsEl) fieldsEl.style.display = 'block';
+        if (reloadBtn) reloadBtn.style.display = 'none';
+        if (submitBtn) {
+          submitBtn.style.display = 'inline-block';
+          submitBtn.innerText = 'Criar Senha e Entrar';
+        }
+        if (logoutBtn) logoutBtn.style.display = 'none';
+      } else if (authSetupMode && !authCanBootstrap) {
+        if (titleEl) titleEl.innerHTML = '<span>⚠️</span> Configuração Pendente (AUTH_TOKEN)';
+        if (descEl) descEl.innerHTML = 'Esta instância ainda não possui <code>AUTH_TOKEN</code> configurado e o namespace KV <code>OMNI_KEYS</code> não está disponível.';
+        if (hintEl) {
+          hintEl.style.background = 'rgba(245, 158, 11, 0.1)';
+          hintEl.style.borderColor = 'rgba(245, 158, 11, 0.35)';
+          hintEl.style.color = '#fde68a';
+          hintEl.innerHTML = '<strong>Como resolver no Cloudflare Dashboard:</strong><br>1. Abra seu Worker → <strong>Settings → Variables and Secrets</strong>.<br>2. Clique em <strong>+ Add variable</strong>, defina o nome <code>AUTH_TOKEN</code> e o valor da sua senha.<br>3. Clique em <strong>Deploy</strong> e depois recarregue esta página.';
+        }
+        if (fieldsEl) fieldsEl.style.display = 'none';
+        if (confirmGroup) confirmGroup.style.display = 'none';
+        if (strengthEl) strengthEl.style.display = 'none';
+        if (reloadBtn) reloadBtn.style.display = 'inline-block';
+        if (submitBtn) submitBtn.style.display = 'none';
+        if (logoutBtn) logoutBtn.style.display = 'none';
+      } else {
+        if (titleEl) titleEl.innerHTML = '<span>🔒</span> Login do Administrador';
+        if (descEl) descEl.innerHTML = 'Insira a senha do administrador (<code>AUTH_TOKEN</code>) para autenticar e gerenciar provedores, modelos, chaves e combos.';
+        if (hintEl) {
+          hintEl.style.background = 'rgba(56, 189, 248, 0.08)';
+          hintEl.style.borderColor = 'rgba(56, 189, 248, 0.25)';
+          hintEl.style.color = 'var(--text-muted)';
+          hintEl.innerHTML = 'Use a senha definida no primeiro acesso (KV) ou a variável <code>AUTH_TOKEN</code> configurada no Cloudflare Worker.';
+        }
+        if (labelEl) labelEl.innerText = 'Senha do Administrador (AUTH_TOKEN):';
+        if (input) input.placeholder = 'Digite sua senha (AUTH_TOKEN)...';
+        if (confirmGroup) confirmGroup.style.display = 'none';
+        if (confirmInput) confirmInput.value = '';
+        if (strengthEl) {
+          strengthEl.style.display = 'none';
+          strengthEl.innerText = '';
+        }
+        if (fieldsEl) fieldsEl.style.display = 'block';
+        if (reloadBtn) reloadBtn.style.display = 'none';
+        if (submitBtn) {
+          submitBtn.style.display = 'inline-block';
+          submitBtn.innerText = 'Entrar / Salvar';
+        }
+        if (logoutBtn) logoutBtn.style.display = getAdminToken() ? 'inline-block' : 'none';
+      }
+    }
+
+    async function openAdminAuthModal() {
+      var input = document.getElementById('admin-auth-input');
+      var confirmInput = document.getElementById('admin-auth-confirm-input');
       var errEl = document.getElementById('admin-auth-error');
       var logoutBtn = document.getElementById('admin-auth-logout-btn');
       var token = getAdminToken();
       if (input) {
         input.value = token;
         input.type = 'password';
+      }
+      if (confirmInput) {
+        confirmInput.value = '';
+        confirmInput.type = 'password';
       }
       if (logoutBtn) {
         logoutBtn.style.display = token ? 'inline-block' : 'none';
@@ -1866,7 +2010,13 @@ git push origin master
       }
       var modal = document.getElementById('modal-admin-auth');
       if (modal) modal.classList.add('active');
-      if (input) setTimeout(function() { input.focus(); }, 80);
+
+      var status = await fetchAuthSetupStatus();
+      applyAdminAuthModalMode(status);
+
+      if (input && (!status.needsSetup || status.canBootstrap)) {
+        setTimeout(function() { input.focus(); }, 80);
+      }
     }
 
     function closeAdminAuthModal() {
@@ -1884,33 +2034,136 @@ git push origin master
       input.type = input.type === 'password' ? 'text' : 'password';
     }
 
-    function submitAdminAuthModal() {
+    function toggleAdminAuthConfirmVisibility() {
+      var input = document.getElementById('admin-auth-confirm-input');
+      if (!input) return;
+      input.type = input.type === 'password' ? 'text' : 'password';
+    }
+
+    async function submitAdminAuthModal() {
       var input = document.getElementById('admin-auth-input');
+      var confirmInput = document.getElementById('admin-auth-confirm-input');
       var errEl = document.getElementById('admin-auth-error');
       var rememberEl = document.getElementById('admin-auth-remember');
+      var submitBtn = document.getElementById('admin-auth-submit-btn');
       var remember = rememberEl ? rememberEl.checked : true;
       var val = input ? input.value.trim() : '';
 
-      if (!val) {
+      function showModalError(msg) {
         if (errEl) {
-          errEl.innerText = 'Por favor, insira a senha do administrador.';
+          errEl.innerText = msg;
           errEl.style.display = 'block';
         }
+      }
+
+      if (errEl) {
+        errEl.style.display = 'none';
+        errEl.innerText = '';
+      }
+
+      if (authSetupMode && !authCanBootstrap) {
+        showModalError('Configure AUTH_TOKEN nas variáveis do Cloudflare Worker, clique em Deploy e recarregue esta página.');
         return;
       }
 
-      setAdminToken(val, remember);
-      var modal = document.getElementById('modal-admin-auth');
-      if (modal) modal.classList.remove('active');
-      showToast('Conectado como admin com sucesso!', 'success');
+      if (!val) {
+        showModalError('Por favor, insira a senha do administrador.');
+        return;
+      }
 
-      var resolvers = pendingAuthResolvers.slice();
-      pendingAuthResolvers = [];
-      resolvers.forEach(function(item) { item.resolve(val); });
+      if (authSetupMode) {
+        if (val.length < 4) {
+          showModalError('A senha deve ter pelo menos 4 caracteres.');
+          return;
+        }
+        var confirmVal = confirmInput ? confirmInput.value.trim() : '';
+        if (val !== confirmVal) {
+          showModalError('As senhas digitadas não coincidem.');
+          return;
+        }
+      }
 
-      loadAdmin();
-      loadCombos();
-      loadAuthTokenStatus();
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = authSetupMode ? 'Criando senha...' : 'Validando...';
+      }
+
+      try {
+        if (authSetupMode) {
+          var bootRes = await fetch('/api/auth/bootstrap', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: val })
+          });
+          var bootData = await bootRes.json().catch(function() { return {}; });
+          if (!bootRes.ok) {
+            if (bootRes.status === 403) {
+              applyAdminAuthModalMode({ configured: true, needsSetup: false, canBootstrap: false });
+            }
+            var bootErr = (bootData && bootData.error && bootData.error.message) || 'Não foi possível criar a senha inicial.';
+            showModalError(bootErr);
+            showToast(bootErr, 'error');
+            return;
+          }
+
+          authSetupMode = false;
+          setAdminToken(val, remember);
+          var modalBoot = document.getElementById('modal-admin-auth');
+          if (modalBoot) modalBoot.classList.remove('active');
+          showToast('✅ Senha do administrador criada e salva no KV! Conectado com sucesso.', 'success');
+
+          var bootResolvers = pendingAuthResolvers.slice();
+          pendingAuthResolvers = [];
+          bootResolvers.forEach(function(item) { item.resolve(val); });
+
+          loadAdmin();
+          loadCombos();
+          loadAuthTokenStatus();
+          populatePlaygroundModels();
+          return;
+        }
+
+        var verifyRes = await fetch('/api/admin/settings/auth-token', {
+          headers: { 'Authorization': 'Bearer ' + val }
+        });
+        if (verifyRes.status === 401) {
+          clearAdminToken();
+          var latestStatus = await fetchAuthSetupStatus();
+          if (latestStatus.needsSetup) {
+            applyAdminAuthModalMode(latestStatus);
+            showModalError('Esta instância ainda não tem senha definida. Crie uma nova senha acima.');
+          } else {
+            showModalError('Senha / AUTH_TOKEN incorreto ou rejeitado pelo servidor.');
+          }
+          showToast('AUTH_TOKEN inválido ou não autorizado.', 'error');
+          return;
+        }
+        if (!verifyRes.ok) {
+          showModalError('Falha ao validar token no servidor (HTTP ' + verifyRes.status + ').');
+          return;
+        }
+
+        setAdminToken(val, remember);
+        var modal = document.getElementById('modal-admin-auth');
+        if (modal) modal.classList.remove('active');
+        showToast('Conectado como admin com sucesso!', 'success');
+
+        var resolvers = pendingAuthResolvers.slice();
+        pendingAuthResolvers = [];
+        resolvers.forEach(function(item) { item.resolve(val); });
+
+        loadAdmin();
+        loadCombos();
+        loadAuthTokenStatus();
+        populatePlaygroundModels();
+      } catch (e) {
+        showModalError('Erro de conexão ao validar autenticação: ' + (e && e.message ? e.message : e));
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerText = authSetupMode ? 'Criar Senha e Entrar' : 'Entrar / Salvar';
+        }
+      }
     }
 
     function ensureAdminToken() {
@@ -2057,20 +2310,24 @@ git push origin master
     async function loadAuthTokenStatus() {
       const badge = document.getElementById('auth-token-status-badge');
       const info = document.getElementById('server-auth-token-info');
+      const resetBtn = document.getElementById('btn-reset-auth-token');
       if (!badge) return;
       try {
         const res = await adminFetch('/api/admin/settings/auth-token');
         const data = await res.json();
+        if (resetBtn) {
+          resetBtn.style.display = (data.hasCustomToken && data.hasEnvFallback) ? 'inline-block' : 'none';
+        }
         if (data.hasCustomToken) {
           badge.style.background = 'rgba(16,185,129,0.18)';
           badge.style.color = 'var(--emerald)';
           badge.innerText = '✅ Senha KV ativa: ' + (data.preview || '****');
           if (info) info.innerText = 'Senha customizada do admin salva no KV. Sobreviverá a qualquer redeploy ou sync do GitHub.';
         } else {
-          badge.style.background = 'rgba(245,158,11,0.15)';
-          badge.style.color = 'var(--amber)';
-          badge.innerText = '⚠️ Padrão (admin)';
-          if (info) info.innerText = 'Nenhuma senha customizada salva no KV. O sistema usa a senha inicial ("admin"). Salve uma nova senha acima para fixá-la no KV.';
+          badge.style.background = 'rgba(56,189,248,0.15)';
+          badge.style.color = 'var(--primary)';
+          badge.innerText = '🔐 Variável AUTH_TOKEN do Worker';
+          if (info) info.innerText = 'Usando o AUTH_TOKEN configurado nas variáveis/secrets do Worker. Salve uma senha acima para gerenciá-la pelo KV.';
         }
       } catch(e) {
         badge.innerText = 'Sem KV';
@@ -2079,12 +2336,7 @@ git push origin master
 
     function checkAuthTokenStrength(val) {
       const el = document.getElementById('server-auth-token-strength');
-      if (!el) return;
-      if (!val) { el.innerText = ''; return; }
-      if (val.length < 4) { el.style.color = 'var(--rose)'; el.innerText = '\u274c Muito curto (mínimo 4 caracteres)'; return; }
-      if (val.length < 8) { el.style.color = 'var(--amber)'; el.innerText = '\u26a0\ufe0f Fraco — considere algo maior'; return; }
-      if (val.length >= 16 || /[^a-z0-9]/i.test(val)) { el.style.color = 'var(--emerald)'; el.innerText = '\u2705 Forte'; return; }
-      el.style.color = 'var(--primary)'; el.innerText = '\ud83d\udd10 Razoável';
+      renderStrengthBadge(el, val);
     }
 
     async function saveServerAuthToken() {
@@ -2117,15 +2369,16 @@ git push origin master
     }
 
     async function resetServerAuthToken() {
-      if (!confirm('Restaurar a senha do administrador para o padrão ("admin")? O valor customizado será removido do KV.')) return;
+      if (!confirm('Remover a senha customizada do KV e voltar a usar a variável AUTH_TOKEN configurada no Worker?')) return;
       try {
         const res = await adminFetch('/api/admin/settings/auth-token', { method: 'DELETE' });
         const data = await res.json();
-        if (data.ok) {
-          setAdminToken('admin', true);
-          localStorage.setItem('veroroute_admin_token_remember', 'true');
-          showToast('⚠️ Senha do administrador restaurada para o padrão ("admin").', 'info');
-          loadAuthTokenStatus();
+        if (res.ok && data.ok) {
+          clearAdminToken();
+          showToast('Senha do KV removida. Entre agora com a variável AUTH_TOKEN do Worker.', 'info');
+          openAdminAuthModal();
+        } else {
+          showToast(data.error?.message || 'Não foi possível remover a senha do KV.', 'error');
         }
       } catch(e) {
         showToast('Erro: ' + e.message, 'error');
@@ -2135,8 +2388,8 @@ git push origin master
     // ============ PLAYGROUND ============
 
     var _playgroundModelsLoaded = false;
-    async function populatePlaygroundModels() {
-      if (_playgroundModelsLoaded) return;
+    async function populatePlaygroundModels(forceRefresh) {
+      if (_playgroundModelsLoaded && !forceRefresh) return;
       const sel = document.getElementById('chat-model');
       if (!sel) return;
       try {
@@ -2152,7 +2405,8 @@ git push origin master
         var directModels = [];
         try {
           var tok = getAdminToken();
-          var modelsRes = await fetch('/v1/models', tok ? { headers: { 'Authorization': 'Bearer ' + tok } } : undefined);
+          var modelsUrl = forceRefresh ? '/v1/models?refresh=1' : '/v1/models';
+          var modelsRes = await fetch(modelsUrl, tok ? { headers: { 'Authorization': 'Bearer ' + tok } } : undefined);
           var modelsJson = await modelsRes.json();
           directModels = modelsJson.data || [];
         } catch(_) {}
@@ -2206,11 +2460,12 @@ git push origin master
     }
 
     // ============ ADMINISTRACAO ============
-    async function loadAdmin() {
+    async function loadAdmin(forceRefresh) {
       const statusEl = document.getElementById('admin-status');
-      if (statusEl) statusEl.innerText = 'Carregando...';
+      if (statusEl) statusEl.innerText = forceRefresh ? 'Sincronizando modelos live...' : 'Carregando...';
       try {
-        const res = await adminFetch('/api/admin/config');
+        const url = forceRefresh ? '/api/admin/config?refresh=1' : '/api/admin/config';
+        const res = await adminFetch(url);
         if (!res.ok) {
           const err = await res.text();
           if (statusEl) statusEl.innerText = 'Erro: ' + err;
@@ -2290,6 +2545,13 @@ git push origin master
         const keyCount = p.keyCount !== undefined ? p.keyCount : (p.keys ? p.keys.length : 0);
         const modelCount = p.models ? p.models.length : 0;
         const customBadge = p.hasCustomEndpoint ? '<span style="font-size:0.65rem; padding:0.1rem 0.35rem; border-radius:4px; background:rgba(56,189,248,0.2); color:var(--primary); font-weight:600;">custom</span>' : '';
+        const isLive = p.modelSource === 'upstream';
+        const verifiedShort = p.modelsVerifiedAt ? String(p.modelsVerifiedAt).replace('T', ' ').slice(0, 19) : '';
+        const verifiedTitle = p.modelsVerifiedAt ? ('Verificado em ' + p.modelsVerifiedAt) : (p.modelsFetchError || 'Catálogo local de fallback');
+        const sourceBadge = isLive
+          ? '<span title="' + escapeHtml(verifiedTitle) + '" style="font-size:0.65rem; padding:0.1rem 0.38rem; border-radius:4px; background:rgba(16,185,129,0.16); color:var(--emerald); font-weight:600;">● live' + (verifiedShort ? ' · ' + escapeHtml(verifiedShort) : '') + '</span>'
+          : '<span title="' + escapeHtml(verifiedTitle) + '" style="font-size:0.65rem; padding:0.1rem 0.38rem; border-radius:4px; background:rgba(148,163,184,0.14); color:var(--text-muted); font-weight:500;">catálogo</span>';
+        const canDiscoverLive = p.id !== 'cloudflare-ai' && p.id !== 'kiro';
         const displayUrl = p.baseUrl || p.defaultBaseUrl || '(padrão)';
         box.innerHTML =
           '<div class="provider-header">' +
@@ -2298,7 +2560,7 @@ git push origin master
           '</div>' +
           '<div style="display:flex; align-items:center; justify-content:space-between; gap:0.4rem; font-size:0.75rem; color:var(--text-muted); margin-bottom:0.2rem;">' +
             '<span>' + (p.isBuiltIn ? 'Embutido' : 'Customizado') + ' · ' + (p.protocol || 'openai') + '</span>' +
-            customBadge +
+            '<span style="display:inline-flex; gap:0.25rem; align-items:center;">' + sourceBadge + customBadge + '</span>' +
           '</div>' +
           '<div style="font-size:0.72rem; color:var(--text-muted); background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); border-radius:6px; padding:0.25rem 0.5rem; margin-bottom:0.35rem; display:flex; align-items:center; gap:0.35rem; overflow:hidden;" title="' + escapeHtml(displayUrl) + '">' +
             '<span>🌐</span>' +
@@ -2312,11 +2574,50 @@ git push origin master
             (p.id === 'antigravity'
               ? '<button class="btn btn-secondary" style="padding:0.25rem 0.55rem; font-size:0.72rem; border-color:var(--primary); color:var(--primary);" onclick="showTab(&apos;antigravity&apos;)">🔐 Google OAuth (' + keyCount + ' conta(s))</button>'
               : '<button class="btn btn-secondary" style="padding:0.25rem 0.55rem; font-size:0.72rem;" onclick="openProviderKeysModal(&apos;' + escapeHtml(p.id) + '&apos;)">🔑 Chaves (' + keyCount + ')</button>') +
+            (canDiscoverLive ? '<button class="btn btn-secondary" style="padding:0.25rem 0.55rem; font-size:0.72rem; border-color:rgba(16,185,129,0.35); color:var(--emerald);" onclick="refreshSingleProviderLive(&apos;' + escapeHtml(p.id) + '&apos;, this)">🔍 Buscar modelos reais (/models)</button>' : '') +
             '<button class="btn btn-secondary" style="padding:0.25rem 0.55rem; font-size:0.72rem;" onclick="openProviderModelsModal(&apos;' + escapeHtml(p.id) + '&apos;)">🤖 Modelos (' + modelCount + ')</button>' +
             (!p.isBuiltIn ? '<button class="btn btn-secondary" style="padding:0.25rem 0.55rem; font-size:0.72rem; background:rgba(244,63,94,0.15); color:var(--rose);" onclick="deleteCustomProvider(&apos;' + escapeHtml(p.id) + '&apos;)">Excluir</button>' : '') +
           '</div>';
         grid.appendChild(box);
       });
+    }
+
+    async function refreshSingleProviderLive(id, btn) {
+      if (!id) return;
+      const origText = btn ? btn.innerText : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = 'Buscando...';
+      }
+      try {
+        const res = await adminFetch('/api/admin/providers/' + encodeURIComponent(id) + '/fetch-models', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        const data = await res.json();
+        if (data.ok && data.hasUpstream) {
+          const entry = (window._providersData || []).find(function(x) { return x.id === id; });
+          if (entry) {
+            entry.models = data.activeModels || data.models || [];
+            entry.modelSource = 'upstream';
+            entry.modelsVerifiedAt = data.verifiedAt || new Date().toISOString();
+            entry.modelsFetchError = null;
+          }
+          renderAdminProviders(window._providersData || []);
+          _playgroundModelsLoaded = false;
+          showToast('✓ ' + data.upstreamCount + ' modelos reais carregados para ' + id, 'success');
+        } else {
+          showToast('Fallback catálogo (' + (data.fetchError || 'sem resposta upstream') + ')', 'info');
+        }
+      } catch (e) {
+        showToast('Erro ao buscar modelos: ' + e.message, 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = origText;
+        }
+      }
     }
 
     async function toggleProvider(id, enabled) {
@@ -2661,18 +2962,26 @@ git push origin master
         var data = await res.json();
         if (btn) {
           btn.disabled = false;
-          btn.innerText = '🔄 Recarregar';
+          btn.innerText = '🔍 Buscar modelos reais (/models)';
         }
 
         if (data.ok && data.models && data.models.length > 0) {
           var p = (window._providersData || []).find(function(x) { return x.id === activeModalProviderId; });
+          if (data.hasUpstream && !effectiveApiKey && p) {
+            p.models = data.activeModels || data.models;
+            p.modelSource = 'upstream';
+            p.modelsVerifiedAt = data.verifiedAt || new Date().toISOString();
+            renderActiveModelsList();
+            renderAdminProviders(window._providersData);
+            _playgroundModelsLoaded = false;
+          }
           var activeSet = new Set((p && p.models) ? p.models : []);
 
           if (status) {
             if (data.hasUpstream) {
-              status.innerHTML = '<span style="color:var(--emerald); font-weight:600;">✓ ' + data.upstreamCount + ' modelos retornados pela API oficial!</span>';
+              status.innerHTML = '<span style="color:var(--emerald); font-weight:600;">✓ ' + data.upstreamCount + ' modelos reais da API upstream</span>';
             } else if (data.fetchError) {
-              status.innerHTML = '<span style="color:var(--amber); font-weight:500;">Catálogo ativo (' + escapeHtml(data.fetchError) + ')</span>';
+              status.innerHTML = '<span style="color:var(--amber); font-weight:500;">Catálogo fallback (' + escapeHtml(data.fetchError) + ')</span>';
             } else {
               status.innerHTML = '<span style="color:var(--amber);">Catálogo de modelos recomendados para este provedor.</span>';
             }
@@ -2704,7 +3013,7 @@ git push origin master
       } catch (e) {
         if (btn) {
           btn.disabled = false;
-          btn.innerText = '🔄 Recarregar';
+          btn.innerText = '🔍 Buscar modelos reais (/models)';
         }
         if (status) status.innerText = 'Erro ao buscar modelos: ' + e.message;
       }
@@ -3429,17 +3738,65 @@ git push origin master
         const tokenPrev = escapeHtml(acc.maskedToken || '****');
         const safeId = escapeHtml(acc.id || '');
         const safeIdx = Number.isInteger(acc.index) ? acc.index : idx;
-        return '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; padding:0.75rem 0.9rem; border-radius:10px; background:rgba(15,23,42,0.55); border:1px solid var(--card-border);">' +
-          '<div style="display:flex; flex-direction:column; gap:0.2rem;">' +
-            '<div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">' +
-              '<strong style="color:var(--text);">#' + (idx + 1) + ' · ' + emailLabel + '</strong>' +
-              '<span class="badge-edge" style="background:rgba(16,185,129,0.15); color:var(--emerald); border-color:rgba(16,185,129,0.3); font-size:0.7rem;">Ativa</span>' +
+        const modelsMeta = typeof acc.modelsCount === 'number'
+          ? (' · ' + acc.modelsCount + ' modelo(s)' + (acc.modelsAt ? ' (' + escapeHtml(acc.modelsAt) + ')' : ''))
+          : '';
+        const cachedTags = Array.isArray(acc.models) && acc.models.length > 0
+          ? acc.models.map(function(m) {
+              return '<span class="model-tag" style="font-size:0.7rem; padding:0.15rem 0.45rem;">' + escapeHtml(m) + '</span>';
+            }).join('')
+          : '';
+        return '<div style="display:flex; flex-direction:column; gap:0.55rem; padding:0.75rem 0.9rem; border-radius:10px; background:rgba(15,23,42,0.55); border:1px solid var(--card-border);">' +
+          '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">' +
+            '<div style="display:flex; flex-direction:column; gap:0.2rem;">' +
+              '<div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">' +
+                '<strong style="color:var(--text);">#' + (idx + 1) + ' · ' + emailLabel + '</strong>' +
+                '<span class="badge-edge" style="background:rgba(16,185,129,0.15); color:var(--emerald); border-color:rgba(16,185,129,0.3); font-size:0.7rem;">Ativa</span>' +
+              '</div>' +
+              '<div style="font-size:0.78rem; color:var(--text-muted); font-family:monospace;">Projeto: ' + proj + ' · Token: ' + tokenPrev + modelsMeta + '</div>' +
             '</div>' +
-            '<div style="font-size:0.78rem; color:var(--text-muted); font-family:monospace;">Projeto: ' + proj + ' · Token: ' + tokenPrev + '</div>' +
+            '<div style="display:flex; gap:0.45rem; flex-wrap:wrap;">' +
+              '<button type="button" class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.78rem; border-color:rgba(56,189,248,0.45); color:var(--primary);" data-agy-id="' + safeId + '" onclick="discoverAntigravityAccountModels(this)">🔄 Modelos</button>' +
+              '<button type="button" class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.78rem; border-color:rgba(239,68,68,0.45); color:#fca5a5;" data-agy-id="' + safeId + '" data-agy-index="' + safeIdx + '" data-agy-label="' + escapeHtml(rawLabel) + '" onclick="deleteAntigravityAccount(this)">🗑️ Excluir</button>' +
+            '</div>' +
           '</div>' +
-          '<button type="button" class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.78rem; border-color:rgba(239,68,68,0.45); color:#fca5a5;" data-agy-id="' + safeId + '" data-agy-index="' + safeIdx + '" data-agy-label="' + escapeHtml(rawLabel) + '" onclick="deleteAntigravityAccount(this)">🗑️ Excluir</button>' +
+          '<div id="agy-acc-models-' + safeId + '" style="display:' + (cachedTags ? 'flex' : 'none') + '; flex-wrap:wrap; gap:0.35rem;">' + cachedTags + '</div>' +
         '</div>';
       }).join('');
+    }
+
+    async function discoverAntigravityAccountModels(btn) {
+      const id = btn.getAttribute('data-agy-id') || '';
+      if (!id) return;
+      const origText = btn.innerText;
+      btn.disabled = true;
+      btn.innerText = 'Buscando...';
+      try {
+        const res = await adminFetch('/api/admin/antigravity/accounts/' + encodeURIComponent(id) + '/discover', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+        });
+        const data = await res.json();
+        const box = document.getElementById('agy-acc-models-' + id);
+        if (data.ok && Array.isArray(data.models) && box) {
+          box.style.display = 'flex';
+          box.innerHTML = data.models.map(function(m) {
+            return '<span class="model-tag" style="font-size:0.7rem; padding:0.15rem 0.45rem;">' + escapeHtml(m) + '</span>';
+          }).join('');
+        }
+        if (data.hasUpstream) {
+          showToast('✓ ' + data.upstreamCount + ' modelos reais descobertos para a conta!', 'success');
+          _playgroundModelsLoaded = false;
+          if (typeof loadAdmin === 'function') loadAdmin();
+        } else {
+          showToast('Fallback de catálogo: ' + (data.fetchError || 'sem resposta upstream'), 'error');
+        }
+      } catch (e) {
+        showToast('Erro ao descobrir modelos: ' + e.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerText = origText;
+      }
     }
 
     async function deleteAntigravityAccount(btn) {
@@ -3897,6 +4254,14 @@ git push origin master
         loadCombos();
         loadAdmin();
         populatePlaygroundModels();
+      } else {
+        fetchAuthSetupStatus().then(function(status) {
+          if (status && status.needsSetup) {
+            var btn = document.getElementById('btn-admin-auth-header');
+            if (btn) btn.innerText = '🚀 Configurar Senha (admin)';
+            openAdminAuthModal();
+          }
+        });
       }
     }
   </script>

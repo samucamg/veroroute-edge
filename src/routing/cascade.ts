@@ -7,6 +7,7 @@ import { getValidAntigravityAccessToken } from "@/oauth/antigravity";
 import { markKeyModelUnavailable, markKeyRateLimited, selectCredentialForAttempt } from "./keyPool";
 import { classifyUpstreamFailure } from "./errorScope";
 import { getAdminConfig } from "@/admin/store";
+import { getLiveModelsCatalog, readLiveModelsMapFromCache } from "@/admin/liveCatalog";
 import { getProviderConfig, registerCustomProvider, PROVIDER_REGISTRY } from "@/config/providers";
 import { normalizeProviderId } from "@/config/providerAliases";
 import { applyRoutingStrategy, recordCandidateSuccess, type TargetCandidate } from "./strategies";
@@ -33,9 +34,28 @@ function isCandidateAllowed(provider: string, modelName: string, adminCfg?: Admi
   return true;
 }
 
+function getEffectiveProviderModels(
+  providerId: string,
+  adminCfg?: AdminConfig,
+  liveModelsByProvider?: Record<string, string[]>
+): string[] {
+  const live = liveModelsByProvider?.[providerId];
+  const customModels = adminCfg?.customModels?.[providerId] || [];
+  if (Array.isArray(live) && live.length > 0) {
+    return Array.from(new Set([...live, ...customModels]));
+  }
+  const prov = PROVIDER_REGISTRY[providerId];
+  const cp = adminCfg?.customProviders?.[providerId];
+  const base = prov
+    ? (prov.models?.length > 0 ? prov.models : getStaticCatalog(providerId))
+    : (cp?.models || []);
+  return Array.from(new Set([...base, ...customModels, ...(cp?.models || [])]));
+}
+
 export function resolveCandidates(
   request: ChatCompletionRequest,
-  adminCfg?: AdminConfig
+  adminCfg?: AdminConfig,
+  liveModelsByProvider?: Record<string, string[]>
 ): { candidates: TargetCandidate[]; comboStrategy?: string } {
   const model = (request.model || "").trim();
   if (!model) return { candidates: [] };
@@ -102,13 +122,8 @@ export function resolveCandidates(
     if (isKnownProvider) {
       const subModel = model.slice(slashIdx + 1);
 
-      // Construir catálogo completo do provedor (registry + static + customModels + customProvider)
-      const provAllModels = [
-        ...(PROVIDER_REGISTRY[providerId]?.models || []),
-        ...(getStaticCatalog(providerId) || []),
-        ...(adminCfg?.customModels?.[providerId] || []),
-        ...(adminCfg?.customProviders?.[providerId]?.models || []),
-      ];
+      // Construir catálogo efetivo do provedor (live cache quando disponível, senão estático)
+      const provAllModels = getEffectiveProviderModels(providerId, adminCfg, liveModelsByProvider);
 
       // Provedores customizados gen\u00e9ricos: aceitar qualquer sub-modelo explicitamente prefixado,
       // pois o endpoint OpenAI-compat vai processar o modelo diretamente. N\u00e3o exigimos cat\u00e1logo local.
@@ -140,12 +155,11 @@ export function resolveCandidates(
 
 
   // 4. Modelo sem prefixo: busca em provedores embutidos ativos
-  for (const [pId, prov] of Object.entries(PROVIDER_REGISTRY)) {
+  for (const pId of Object.keys(PROVIDER_REGISTRY)) {
     if (!isCandidateAllowed(pId, model, adminCfg)) continue;
 
-    const baseModels = prov.models?.length > 0 ? prov.models : getStaticCatalog(pId);
-    const customModels = adminCfg?.customModels?.[pId] || [];
-    if (baseModels.includes(model) || customModels.includes(model)) {
+    const allModels = getEffectiveProviderModels(pId, adminCfg, liveModelsByProvider);
+    if (allModels.includes(model)) {
       const enriched = enrichModelMetadata(pId, model);
       return {
         candidates: [{
@@ -163,7 +177,7 @@ export function resolveCandidates(
   if (adminCfg?.customProviders) {
     for (const [cpId, cp] of Object.entries(adminCfg.customProviders)) {
       if (!isCandidateAllowed(cpId, model, adminCfg)) continue;
-      const allModels = [...(cp.models || []), ...(adminCfg.customModels?.[cpId] || [])];
+      const allModels = getEffectiveProviderModels(cpId, adminCfg, liveModelsByProvider);
       if (allModels.includes(model)) {
         return {
           candidates: [{
@@ -241,7 +255,14 @@ export async function dispatchWithCascade(
   const cached = await getCachedResponse(request);
   if (cached) return cached;
 
-  const { candidates, comboStrategy } = resolveCandidates(request, adminCfg);
+  const cachedLive = await readLiveModelsMapFromCache(env);
+  let { candidates, comboStrategy } = resolveCandidates(request, adminCfg, cachedLive);
+  if (candidates.length === 0) {
+    const hydrated = await getLiveModelsCatalog(env, adminCfg, { refreshIfMissing: true, ctx });
+    if (hydrated.refreshedProviders.length > 0) {
+      ({ candidates, comboStrategy } = resolveCandidates(request, adminCfg, hydrated.liveModelsByProvider));
+    }
+  }
   if (candidates.length === 0) {
     return Response.json(
       {

@@ -7,7 +7,6 @@ import {
   slugifyProviderId,
   appendProviderKeys,
   appendProviderCredentials,
-  getStoredProviderCredentials,
   setStoredProviderCredentials,
   removeProviderKeys,
   getCustomProviderKeys,
@@ -24,20 +23,15 @@ import { getAntigravityOAuthCredentials } from "./store";
 import type { EnvBindings } from "@/types/provider";
 import { getUsageSummary } from "@/routing/costTracker";
 import { getCircuitStatus } from "@/routing/circuitBreaker";
-import { getStaticCatalog } from "@/config/modelRegistry";
+import { getStaticCatalog, listAllAvailableModels } from "@/config/modelRegistry";
+import { normalizeProviderId } from "@/config/providerAliases";
+import { discoverModels } from "./modelDiscovery";
 import {
-  isOpenAICompatBaseUrl,
-  normalizeProviderId,
-  resolveGeminiSurface,
-  stripTrailingSlashes,
-} from "@/config/providerAliases";
-import {
-  discoverModels,
-  fetchAntigravityAvailableModels,
-  fetchGeminiOpenAICompatModels,
-  GEMINI_NATIVE_BASE_URL,
-  GEMINI_OPENAI_COMPAT_BASE_URL,
-} from "./modelDiscovery";
+  computeProviderFingerprint,
+  getLiveModelsCatalog,
+  invalidateLiveModelsCache,
+  saveProviderLiveModels,
+} from "./liveCatalog";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const adminRouter = new Hono<{ Bindings: EnvBindings; Variables: any }>();
@@ -60,12 +54,21 @@ adminRouter.use("*", async (c, next) => {
 // ---------------------------------------------------------------------------
 adminRouter.get("/config", async (c) => {
   const cfg = await getAdminConfig(c.env);
+  const forceRefresh = c.req.query("refresh") === "1" || c.req.query("live") === "1";
+  const liveCatalog = await getLiveModelsCatalog(c.env, cfg, {
+    forceRefresh,
+    refreshIfMissing: true,
+  });
 
   const builtInPromises = Object.entries(PROVIDER_REGISTRY).map(async ([id, staticCfg]) => {
     const state = cfg.providerStates[id]?.enabled ?? true;
     const removed = new Set(cfg.removedModels?.[id] || []);
     const customModels = (cfg.customModels[id] || []).filter((m) => !removed.has(m));
-    const rawBase = (staticCfg.models && staticCfg.models.length > 0) ? staticCfg.models : (getStaticCatalog(id) || []);
+    const liveRecord = liveCatalog.records[id];
+    const hasLive = Boolean(liveRecord && liveRecord.models.length > 0);
+    const rawBase = hasLive
+      ? liveRecord!.models
+      : ((staticCfg.models && staticCfg.models.length > 0) ? staticCfg.models : (getStaticCatalog(id) || []));
     const baseModels = rawBase.filter((m) => !removed.has(m));
     const mergedModels = [...baseModels, ...customModels.filter((m) => !baseModels.includes(m))];
     const finalModels = mergedModels.filter((m) => cfg.modelStates[id + "/" + m]?.enabled !== false);
@@ -81,8 +84,11 @@ adminRouter.get("/config", async (c) => {
       defaultBaseUrl: staticCfg.baseUrl || "",
       hasCustomEndpoint: Boolean(customBaseUrl),
       authType: staticCfg.authType,
-      protocol: "openai",
+      protocol: staticCfg.protocol || (staticCfg.authType === "anthropic" ? "anthropic" : "openai"),
       models: finalModels,
+      modelSource: hasLive ? ("upstream" as const) : ("catalog" as const),
+      modelsVerifiedAt: liveRecord?.fetchedAt ?? null,
+      modelsFetchError: liveCatalog.errors[id] ?? liveRecord?.lastError ?? null,
       freeTier: staticCfg.freeTier,
       supportsStreaming: staticCfg.supportsStreaming,
       supportsTools: staticCfg.supportsTools,
@@ -95,7 +101,12 @@ adminRouter.get("/config", async (c) => {
   const customPromises = Object.entries(cfg.customProviders).map(async ([id, cp]) => {
     const keys = await getCustomProviderKeys(c.env, id);
     const removed = new Set(cfg.removedModels?.[id] || []);
-    const finalModels = (cp.models || []).filter((m) => !removed.has(m) && cfg.modelStates[id + "/" + m]?.enabled !== false);
+    const liveRecord = liveCatalog.records[id];
+    const hasLive = Boolean(liveRecord && liveRecord.models.length > 0);
+    const customModels = (cfg.customModels[id] || []).filter((m) => !removed.has(m));
+    const baseModels = (hasLive ? liveRecord!.models : (cp.models || [])).filter((m) => !removed.has(m));
+    const mergedModels = [...baseModels, ...customModels.filter((m) => !baseModels.includes(m))];
+    const finalModels = mergedModels.filter((m) => cfg.modelStates[id + "/" + m]?.enabled !== false);
     const customBaseUrl = cfg.providerBaseUrls?.[id];
     return {
       id,
@@ -108,6 +119,9 @@ adminRouter.get("/config", async (c) => {
       authType: cp.protocol === "anthropic" ? "anthropic" : "bearer",
       protocol: cp.protocol,
       models: finalModels,
+      modelSource: hasLive ? ("upstream" as const) : ("catalog" as const),
+      modelsVerifiedAt: liveRecord?.fetchedAt ?? null,
+      modelsFetchError: liveCatalog.errors[id] ?? liveRecord?.lastError ?? null,
       freeTier: cp.freeTier,
       supportsStreaming: cp.supportsStreaming,
       supportsTools: cp.supportsTools,
@@ -156,6 +170,7 @@ adminRouter.post("/providers/:id/endpoint", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { baseUrl?: string };
   const rawUrl = (body.baseUrl || "").trim();
   const cfg = await setProviderBaseUrl(c.env, id, rawUrl);
+  await invalidateLiveModelsCache(c.env, id);
   const staticCfg = PROVIDER_REGISTRY[id];
   const effectiveBaseUrl = cfg.providerBaseUrls?.[id] || (id === "azure" ? c.env.AZURE_OPENAI_ENDPOINT : undefined) || staticCfg?.baseUrl || "";
   return c.json({
@@ -168,7 +183,8 @@ adminRouter.post("/providers/:id/endpoint", async (c) => {
 
 adminRouter.delete("/providers/:id/endpoint", async (c) => {
   const id = normalizeProviderId(c.req.param("id"));
-  const cfg = await setProviderBaseUrl(c.env, id, undefined);
+  await setProviderBaseUrl(c.env, id, undefined);
+  await invalidateLiveModelsCache(c.env, id);
   const staticCfg = PROVIDER_REGISTRY[id];
   return c.json({
     ok: true,
@@ -214,6 +230,7 @@ adminRouter.post("/providers", async (c) => {
       if (cfg.customProviders[id]) delete cfg.customProviders[id];
       if (cfg.customProviders[rawId]) delete cfg.customProviders[rawId];
     });
+    await invalidateLiveModelsCache(c.env, id);
     return c.json({
       ok: true,
       id,
@@ -250,6 +267,7 @@ adminRouter.post("/providers", async (c) => {
     };
   });
   if (apiKeys.length) await appendProviderKeys(c.env, id, apiKeys);
+  await invalidateLiveModelsCache(c.env, id);
   return c.json({ ok: true, id, provider: { ...cfg.customProviders[id], apiKeys: apiKeys.map(maskSecret) } });
 });
 
@@ -259,6 +277,7 @@ adminRouter.delete("/providers/:id", async (c) => {
   if (!existing) return c.json({ error: { message: "Provedor não encontrado", type: "not_found" } }, 404);
   const cfg = await mutateAdminConfig(c.env, (cfg) => { delete cfg.customProviders[id]; });
   await removeProviderKeys(c.env, id, await getCustomProviderKeys(c.env, id));
+  await invalidateLiveModelsCache(c.env, id);
   return c.json({ ok: true, id, customProviders: cfg.customProviders });
 });
 
@@ -268,6 +287,7 @@ adminRouter.post("/providers/:id/keys", async (c) => {
   const credentials = (body.credentials || []).map((item) => ({ apiKey: item.apiKey?.trim() || "" }));
   credentials.push(...(body.keys || []).map((apiKey) => ({ apiKey: apiKey.trim() })));
   const merged = await appendProviderCredentials(c.env, id, credentials.filter((item) => item.apiKey));
+  await invalidateLiveModelsCache(c.env, id);
   return c.json({ ok: true, id, keyCount: merged.length, count: merged.length, keys: merged.map((item) => ({ key: maskSecret(item.apiKey) })) });
 });
 
@@ -282,6 +302,7 @@ adminRouter.delete("/providers/:id/keys", async (c) => {
   } else {
     remaining = await removeProviderKeys(c.env, id, body.keys);
   }
+  await invalidateLiveModelsCache(c.env, id);
   return c.json({
     ok: true,
     id,
@@ -338,66 +359,100 @@ adminRouter.post("/providers/:id/models", async (c) => {
   });
 });
 
-adminRouter.post("/providers/:id/fetch-models", async (c) => {
-  // Alias de borda ("agy" -> "antigravity"): normalizado em um único ponto,
-  // sem hardcodes espalhados pelas camadas de KV/roteamento.
-  const id = normalizeProviderId(c.req.param("id"));
-  const body = (await c.req.json().catch(() => ({}))) as { apiKey?: string; baseUrl?: string };
-  const cfg = await getAdminConfig(c.env);
+async function handleFetchProviderModels(
+  env: EnvBindings,
+  rawId: string,
+  params: { apiKey?: string; baseUrl?: string; accountId?: string } = {}
+) {
+  const id = normalizeProviderId(rawId);
+  const cfg = await getAdminConfig(env);
   const prov = cfg.customProviders[id] || PROVIDER_REGISTRY[id];
   const preset = FREE_PROVIDER_PRESETS.find((p) => p.id === id);
 
-  let apiKey = body.apiKey?.trim() || "";
-  if (!apiKey) {
-    apiKey = (await selectActiveCredential(c.env, id)).apiKey;
-  }
+  const explicitApiKey = params.apiKey?.trim() || "";
+  const accountId = params.accountId?.trim() || "";
 
   // Prioriza baseUrl enviado no body, depois customizado no KV, depois env var, depois default do provedor
-  const customBaseUrl = body.baseUrl?.trim() || cfg.providerBaseUrls?.[id] || (id === "azure" ? c.env.AZURE_OPENAI_ENDPOINT : undefined);
+  const customBaseUrl = params.baseUrl?.trim() || cfg.providerBaseUrls?.[id] || (id === "azure" ? env.AZURE_OPENAI_ENDPOINT : undefined);
   const baseUrl = customBaseUrl || prov?.baseUrl || preset?.baseUrl || "";
   const authType: string = (prov && "authType" in prov && typeof (prov as any).authType === "string" ? (prov as any).authType : undefined) || "bearer";
   const headerName: string = (prov && "headerName" in prov && typeof (prov as any).headerName === "string" ? (prov as any).headerName : "api-key");
   const protocol = (prov as any)?.protocol;
 
+  let fingerprint = "";
+  if (!explicitApiKey && !accountId) {
+    const credsForFp = await getProviderCredentials(env, id);
+    if (id === "antigravity" && credsForFp.length === 0 && (env.ANTIGRAVITY_REFRESH_TOKEN || env.ANTIGRAVITY_ACCESS_TOKEN)) {
+      credsForFp.push({ apiKey: env.ANTIGRAVITY_REFRESH_TOKEN || env.ANTIGRAVITY_ACCESS_TOKEN || "" });
+    }
+    fingerprint = await computeProviderFingerprint(baseUrl, credsForFp, protocol);
+  }
+
   const discovery = await discoverModels(id, {
-    apiKey,
+    apiKey: explicitApiKey || undefined,
+    accountId: accountId || undefined,
     baseUrl,
     authType,
     headerName,
     protocol,
-    env: c.env,
+    env,
   });
 
   const upstreamModels = discovery.models;
-  const upstreamFromApi = discovery.source === "upstream";
+  const upstreamFromApi = discovery.source === "upstream" && upstreamModels.length > 0;
   const fetchError = discovery.error;
 
-  // Combinar com catálogo conhecido do provedor e modelos ativos
   const activeCustomModels = cfg.customModels[id] || [];
   const registryModels = (prov?.models && prov.models.length > 0)
     ? prov.models
     : (getStaticCatalog(id) || []);
   const removedModels = cfg.removedModels?.[id] || [];
 
-  const allAvailable = Array.from(
-    new Set([
-      ...upstreamModels,
-      ...registryModels,
-      ...activeCustomModels,
-    ])
-  ).filter((m) => !removedModels.includes(m));
+  let verifiedAt: string | null = null;
+  if (upstreamFromApi && !explicitApiKey) {
+    let fpToSave = fingerprint;
+    if (!fpToSave) {
+      const credsForFp = await getProviderCredentials(env, id);
+      if (id === "antigravity" && credsForFp.length === 0 && (env.ANTIGRAVITY_REFRESH_TOKEN || env.ANTIGRAVITY_ACCESS_TOKEN)) {
+        credsForFp.push({ apiKey: env.ANTIGRAVITY_REFRESH_TOKEN || env.ANTIGRAVITY_ACCESS_TOKEN || "" });
+      }
+      fpToSave = await computeProviderFingerprint(baseUrl, credsForFp, protocol);
+    }
+    const saved = await saveProviderLiveModels(env, id, upstreamModels, fpToSave);
+    verifiedAt = saved.fetchedAt;
+  }
 
-  return c.json({
+  // Quando upstream real responde, NÃO poluir com catálogo estático hardcoded
+  const allAvailable = upstreamFromApi
+    ? Array.from(new Set([...upstreamModels, ...activeCustomModels])).filter((m) => !removedModels.includes(m))
+    : Array.from(new Set([...upstreamModels, ...registryModels, ...activeCustomModels])).filter((m) => !removedModels.includes(m));
+
+  const activeModels = upstreamFromApi
+    ? allAvailable
+    : Array.from(new Set([...registryModels, ...activeCustomModels])).filter((m) => !removedModels.includes(m));
+
+  return {
     ok: true,
     id,
     models: allAvailable,
-    upstreamCount: upstreamModels.length,
+    upstreamCount: upstreamFromApi ? upstreamModels.length : 0,
     hasUpstream: upstreamFromApi,
     discoverySupported: discovery.discoverySupported,
     source: discovery.source,
     fetchError,
-    activeModels: Array.from(new Set([...registryModels, ...activeCustomModels])).filter((m) => !removedModels.includes(m)),
-  });
+    attempts: discovery.attempts ?? [],
+    verifiedAt,
+    activeModels,
+  };
+}
+
+adminRouter.post("/providers/:id/fetch-models", async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { apiKey?: string; baseUrl?: string; accountId?: string };
+  return c.json(await handleFetchProviderModels(c.env, c.req.param("id"), body));
+});
+
+adminRouter.get("/providers/:id/models/live", async (c) => {
+  return c.json(await handleFetchProviderModels(c.env, c.req.param("id")));
 });
 
 /**
@@ -622,7 +677,15 @@ adminRouter.post("/providers/:id/test-models", async (c) => {
 
   // O catalogo do provedor (registry + modelos ativos) e a fonte dos testes:
   // ids desatualizados aqui apareciam como falha mesmo com a chave correta.
-  const discovered = Array.from(new Set([...registryModels, ...activeCustomModels]))
+  let baseDiscoveryModels = registryModels;
+  if (!Array.isArray(body.models) || body.models.length === 0) {
+    const liveCatalog = await getLiveModelsCatalog(c.env, cfg, { refreshIfMissing: true });
+    const liveRec = liveCatalog.records[id];
+    if (liveRec && liveRec.models.length > 0) {
+      baseDiscoveryModels = liveRec.models;
+    }
+  }
+  const discovered = Array.from(new Set([...baseDiscoveryModels, ...activeCustomModels]))
     .filter((m) => !removedModels.includes(m));
 
   // Prioriza modelos passados no body ou os primeiros ativos do provedor
@@ -714,28 +777,19 @@ adminRouter.delete("/providers/:id/models", async (c) => {
 
 adminRouter.get("/models", async (c) => {
   const q = (c.req.query("q") || "").toLowerCase();
+  const forceRefresh = c.req.query("refresh") === "1" || c.req.query("live") === "1";
   const cfg = await getAdminConfig(c.env);
-  const allModels: Array<{ id: string; provider: string; enabled: boolean }> = [];
-  for (const [pid, p] of Object.entries(PROVIDER_REGISTRY)) {
-    const enabled = cfg.providerStates[pid]?.enabled ?? true;
-    const removed = new Set(cfg.removedModels?.[pid] || []);
-    const baseList = (p.models && p.models.length > 0) ? p.models : (getStaticCatalog(pid) || []);
-    for (const m of baseList) {
-      if (removed.has(m)) continue;
-      allModels.push({ id: m, provider: pid, enabled: enabled && (cfg.modelStates[pid + "/" + m]?.enabled ?? true) });
-    }
-    for (const m of cfg.customModels[pid] || []) {
-      if (removed.has(m)) continue;
-      allModels.push({ id: m, provider: pid, enabled: enabled && (cfg.modelStates[pid + "/" + m]?.enabled ?? true) });
-    }
-  }
-  for (const [pid, cp] of Object.entries(cfg.customProviders)) {
-    const removed = new Set(cfg.removedModels?.[pid] || []);
-    for (const m of cp.models || []) {
-      if (removed.has(m)) continue;
-      allModels.push({ id: m, provider: pid, enabled: true });
-    }
-  }
+  const liveCatalog = await getLiveModelsCatalog(c.env, cfg, {
+    forceRefresh,
+    refreshIfMissing: true,
+  });
+  const allModels = listAllAvailableModels(cfg, liveCatalog.forRegistry).map((m) => ({
+    id: m.modelId,
+    provider: m.providerId,
+    enabled: true,
+    source: m.source,
+    ...(m.verifiedAt ? { verifiedAt: m.verifiedAt } : {}),
+  }));
   const filtered = q ? allModels.filter((m) => m.id.toLowerCase().includes(q) || m.provider.toLowerCase().includes(q)) : allModels;
   return c.json({ models: filtered.slice(0, 200), total: filtered.length });
 });
@@ -761,13 +815,13 @@ adminRouter.post("/models", async (c) => {
 // Free provider presets
 // ---------------------------------------------------------------------------
 export const FREE_PROVIDER_PRESETS = [
-  { id: "gemini", name: "Google Gemini (AI Studio Free)", eloRank: 1, protocol: "openai", baseUrl: "https://generativelanguage.googleapis.com/v1beta", models: ["gemini-3.8-flash", "gemini-flash-latest", "gemini-3.8-pro", "gemini-2.5-flash"], recommendedModels: ["gemini-3.8-flash", "gemini-flash-latest"], freeTier: true, freeTierNotes: "60M tokens/mes", supportsStreaming: true, supportsTools: true, supportsVision: true },
+  { id: "gemini", name: "Google Gemini (AI Studio Free)", eloRank: 1, protocol: "openai", baseUrl: "https://generativelanguage.googleapis.com/v1beta", models: ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"], recommendedModels: ["gemini-2.5-flash"], freeTier: true, freeTierNotes: "60M tokens/mes", supportsStreaming: true, supportsTools: true, supportsVision: true },
   { id: "groq", name: "Groq LPU (Ultra-Fast Inference)", eloRank: 2, protocol: "openai", baseUrl: "https://api.groq.com/openai/v1", models: ["openai/gpt-oss-120b", "openai/gpt-oss-20b"], recommendedModels: ["openai/gpt-oss-120b"], freeTier: true, freeTierNotes: "6.000 reqs/dia", supportsStreaming: true, supportsTools: true, supportsVision: false },
-  { id: "cerebras", name: "Cerebras WSE-3", eloRank: 3, protocol: "openai", baseUrl: "https://api.cerebras.ai/v1", models: ["gpt-oss-120b", "qwen-3.8-27b"], recommendedModels: ["gpt-oss-120b"], freeTier: true, freeTierNotes: "1M tokens/dia", supportsStreaming: true, supportsTools: true, supportsVision: false },
+  { id: "cerebras", name: "Cerebras WSE-3", eloRank: 3, protocol: "openai", baseUrl: "https://api.cerebras.ai/v1", models: ["gpt-oss-120b", "llama3.3-70b"], recommendedModels: ["gpt-oss-120b"], freeTier: true, freeTierNotes: "1M tokens/dia", supportsStreaming: true, supportsTools: true, supportsVision: false },
   { id: "sambanova", name: "SambaNova Systems", eloRank: 4, protocol: "openai", baseUrl: "https://api.sambanova.ai/v1", models: ["Meta-Llama-3.3-70B-Instruct", "Qwen2.5-72B-Instruct"], recommendedModels: ["Meta-Llama-3.3-70B-Instruct"], freeTier: true, freeTierNotes: "LPU gratuito", supportsStreaming: true, supportsTools: true, supportsVision: false },
   // O id do template e "openrouter": "openrouter-free" nao existe como provedor e
   // fazia o teste responder "Provedor desconhecido". Os modelos :free vem do proprio catalogo.
-  { id: "openrouter", name: "OpenRouter (modelos gratuitos)", eloRank: 5, protocol: "openai", baseUrl: "https://openrouter.ai/api/v1", models: ["deepseek/deepseek-v4.1-flash", "inclusionai/ling-3.0-flash-vl:free"], recommendedModels: ["inclusionai/ling-3.0-flash-vl:free"], freeTier: true, freeTierNotes: "Modelos gratuitos (:free)", supportsStreaming: true, supportsTools: false, supportsVision: false },
+  { id: "openrouter", name: "OpenRouter (modelos gratuitos)", eloRank: 5, protocol: "openai", baseUrl: "https://openrouter.ai/api/v1", models: ["meta-llama/llama-3.3-70b-instruct:free", "deepseek/deepseek-r1:free"], recommendedModels: ["meta-llama/llama-3.3-70b-instruct:free"], freeTier: true, freeTierNotes: "Modelos gratuitos (:free)", supportsStreaming: true, supportsTools: false, supportsVision: false },
   { id: "cloudflare-ai", name: "Cloudflare Workers AI (Native)", eloRank: 6, protocol: "openai", baseUrl: "workers-ai", models: ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct"], recommendedModels: ["@cf/meta/llama-3.3-70b-instruct-fp8-fast"], freeTier: true, freeTierNotes: "10.000 neuronios/dia", supportsStreaming: true, supportsTools: false, supportsVision: false },
 ];
 
@@ -980,7 +1034,7 @@ adminRouter.post("/combos/test", async (c) => {
     targets = cfg.combos[body.comboId].targets;
   } else {
     targets = [
-      { provider: "gemini", model: "gemini-3.8-flash" },
+      { provider: "gemini", model: "gemini-2.5-flash" },
       { provider: "groq", model: "llama-3.3-70b-versatile" },
       { provider: "cerebras", model: "llama3.3-70b" },
       { provider: "cloudflare-ai", model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast" },
@@ -1060,6 +1114,37 @@ adminRouter.get("/antigravity/status", async (c) => {
   });
 });
 
+adminRouter.post("/antigravity/accounts/:id/discover", async (c) => {
+  const accountId = c.req.param("id").trim();
+  const cfg = await getAdminConfig(c.env);
+  const baseUrl = cfg.providerBaseUrls?.antigravity || PROVIDER_REGISTRY.antigravity?.baseUrl || "";
+  const discovery = await discoverModels("antigravity", {
+    accountId,
+    baseUrl,
+    env: c.env,
+  });
+
+  const hasUpstream = discovery.source === "upstream" && discovery.models.length > 0;
+  if (hasUpstream) {
+    const { saveAntigravityAccountModels } = await import("@/oauth/antigravity");
+    await saveAntigravityAccountModels(c.env, accountId, discovery.models);
+    const credsForFp = await getProviderCredentials(c.env, "antigravity");
+    const fp = await computeProviderFingerprint(baseUrl, credsForFp);
+    await saveProviderLiveModels(c.env, "antigravity", discovery.models, fp);
+  }
+
+  return c.json({
+    ok: true,
+    accountId,
+    models: discovery.models,
+    upstreamCount: hasUpstream ? discovery.models.length : 0,
+    hasUpstream,
+    source: discovery.source,
+    fetchError: discovery.error,
+    attempts: discovery.attempts ?? [],
+  });
+});
+
 adminRouter.delete("/antigravity/accounts", async (c) => {
   const { removeAntigravityAccounts } = await import("@/oauth/antigravity");
   const body = (await c.req.json().catch(() => ({}))) as {
@@ -1117,24 +1202,26 @@ adminRouter.post("/antigravity/config", async (c) => {
 // AUTH_TOKEN persistido no KV (sobrevive a redeploys / GitHub Sync)
 // ---------------------------------------------------------------------------
 
-/** Retorna se h\u00e1 um token customizado salvo, sem expor o valor. */
+/** Retorna se há um token customizado salvo, sem expor o valor. */
 adminRouter.get("/settings/auth-token", async (c) => {
   const cfg = await getAdminConfig(c.env);
   const hasCustomToken = Boolean(cfg.authToken && cfg.authToken.trim());
+  const hasEnvFallback = Boolean(c.env.AUTH_TOKEN && c.env.AUTH_TOKEN.trim());
   return c.json({
     ok: true,
     hasCustomToken,
+    hasEnvFallback,
     preview: hasCustomToken ? maskSecret(cfg.authToken!) : null,
   });
 });
 
 /**
  * Salva um AUTH_TOKEN customizado no KV.
- * A partir desse momento, o token do KV tem prioridade sobre o wrangler.toml
+ * A partir desse momento, o token do KV tem prioridade sobre o env.AUTH_TOKEN do Worker
  * e sobrevive a qualquer redeploy ou sync do fork.
  *
  * Body: { token: string }
- * Resposta: { ok: true, preview: string }  (preview mascarado para confirma\u00e7\u00e3o)
+ * Resposta: { ok: true, preview: string }  (preview mascarado para confirmação)
  */
 adminRouter.put("/settings/auth-token", async (c) => {
   const body = (await c.req.json()) as { token: string };
@@ -1151,12 +1238,25 @@ adminRouter.put("/settings/auth-token", async (c) => {
   return c.json({ ok: true, preview: maskSecret(token) });
 });
 
-/** Remove o token customizado do KV, voltando ao valor do wrangler.toml. */
+/** Remove o token customizado do KV, voltando ao env.AUTH_TOKEN do Worker (se configurado). */
 adminRouter.delete("/settings/auth-token", async (c) => {
+  const hasEnvFallback = Boolean(c.env.AUTH_TOKEN && c.env.AUTH_TOKEN.trim());
+  if (!hasEnvFallback) {
+    return c.json(
+      {
+        error: {
+          message:
+            "Não é possível remover a senha do KV porque a variável AUTH_TOKEN não está configurada no Cloudflare Worker. Defina uma nova senha acima ou configure AUTH_TOKEN nas variáveis do Worker antes de remover.",
+          type: "validation",
+        },
+      },
+      400
+    );
+  }
   await mutateAdminConfig(c.env, (cfg) => {
     delete cfg.authToken;
   });
-  return c.json({ ok: true, message: "Token customizado removido. Sistema usa o valor do wrangler.toml." });
+  return c.json({ ok: true, message: "Token customizado removido do KV. O sistema voltou a usar a variável AUTH_TOKEN do Worker." });
 });
 
 

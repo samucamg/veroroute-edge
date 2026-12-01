@@ -81,9 +81,16 @@ export function resolveGeminiSurface(baseUrl: string, _apiKey: string): "openai"
 
 /** Monta a URL de listagem de modelos (/models) a partir de um base URL. */
 export function buildModelsUrl(baseUrl: string): string {
-  const clean = stripTrailingSlashes(baseUrl);
+  let clean = stripTrailingSlashes(baseUrl);
   if (!clean) return "";
-  if (/\/models$/.test(clean)) return clean;
+  if (clean.endsWith("/models")) return clean;
+  for (const suffix of ["/chat/completions", "/completions", "/responses", "/messages"]) {
+    if (clean.toLowerCase().endsWith(suffix)) {
+      clean = stripTrailingSlashes(clean.slice(0, -suffix.length));
+      break;
+    }
+  }
+  if (clean.endsWith("/models")) return clean;
   return clean + "/models";
 }
 
@@ -98,17 +105,22 @@ export function extractModelIds(payload: unknown): string[] {
     : (p?.data ?? p?.models ?? p?.availableModels ?? p?.available_models ?? p?.candidates);
 
   if (Array.isArray(list)) {
-    return list
+    const ids = list
       .map((entry: any) =>
         typeof entry === "string" ? entry : entry?.id || entry?.name || entry?.model
       )
-      .filter((id: unknown): id is string => typeof id === "string" && id.length > 0)
-      .map((id: string) => id.replace(/^models\//, ""));
+      .filter((id: unknown): id is string => typeof id === "string")
+      .map((id: string) => id.trim().replace(/^models\//, "").trim())
+      .filter(Boolean);
+    return Array.from(new Set(ids));
   }
 
   // Mapas { "model-id": { displayName } } (ex.: Cloud Code Assist)
   if (list && typeof list === "object") {
-    return Object.keys(list as Record<string, unknown>).filter(Boolean);
+    const ids = Object.keys(list as Record<string, unknown>)
+      .map((k) => k.trim().replace(/^models\//, "").trim())
+      .filter(Boolean);
+    return Array.from(new Set(ids));
   }
 
   return [];

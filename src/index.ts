@@ -24,13 +24,16 @@ import { adminRouter } from "./admin/routes";
 import { APP_VERSION, APP_COMMIT_SHA, UPSTREAM_REPO_URL, UPSTREAM_AUTHOR } from "./config/version";
 import {
   extractBearer,
+  getAuthSetupState,
+  maskSecret,
   resolvePrincipal,
   unauthorized,
   forbidden,
   isModelAllowed,
   recordVirtualKeyUse,
 } from "./admin/auth";
-import { getAdminConfig, getAntigravityOAuthCredentials } from "./admin/store";
+import { buildEffectiveCombos, getAdminConfig, getAntigravityOAuthCredentials, invalidateCache, mutateAdminConfig } from "./admin/store";
+import { getLiveModelsCatalog, invalidateLiveModelsCache } from "./admin/liveCatalog";
 import type { AnthropicMessagesRequest } from "./types/anthropic";
 import type { ChatCompletionRequest } from "./types/openai";
 import type { EnvBindings } from "./types/provider";
@@ -39,7 +42,15 @@ import type { SearchRequest } from "./types/search";
 type Variables = { principal: import("./admin/auth").AuthPrincipal };
 const app = new Hono<{ Bindings: EnvBindings; Variables: Variables }>();
 
-// B4: Restrict admin CORS to same-origin (dashboard only)
+function safeExecutionCtx(c: { readonly executionCtx: { waitUntil(promise: Promise<unknown>): void } }): { waitUntil(promise: Promise<unknown>): void } | undefined {
+  try {
+    return c.executionCtx as unknown as { waitUntil(promise: Promise<unknown>): void };
+  } catch {
+    return undefined;
+  }
+}
+
+// B4: Restrict admin & auth-bootstrap CORS to same-origin (dashboard only)
 app.use("/api/admin/*", async (c, next) => {
   const origin = c.req.header("Origin") || "";
   const host = c.req.header("Host") || "";
@@ -52,6 +63,27 @@ app.use("/api/admin/*", async (c, next) => {
         "Access-Control-Allow-Origin": allowed ? origin || "*" : "",
         "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
         "Access-Control-Allow-Headers": "Authorization, Content-Type",
+        "Access-Control-Max-Age": "86400",
+      },
+    });
+  }
+  await next();
+  if (allowed && origin) {
+    c.header("Access-Control-Allow-Origin", origin);
+  }
+});
+
+app.use("/api/auth/*", async (c, next) => {
+  const origin = c.req.header("Origin") || "";
+  const host = c.req.header("Host") || "";
+  const allowed = !origin || (host ? origin.includes(host) : false) || origin === "null";
+  if (c.req.method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": allowed ? origin || "*" : "",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type",
         "Access-Control-Max-Age": "86400",
       },
     });
@@ -127,7 +159,7 @@ app.all("/api/v1/vscode/:token/*", async (c) => {
   const url = new URL(c.req.url);
   url.pathname = path;
   const newReq = new Request(url.toString(), c.req.raw);
-  return app.fetch(newReq, c.env, c.executionCtx as any);
+  return app.fetch(newReq, c.env, safeExecutionCtx(c) as any);
 });
 
 // ---------------------------------------------------------------------------
@@ -162,11 +194,129 @@ app.get("/health", (c) =>
 );
 
 // ---------------------------------------------------------------------------
+// First-Run Setup — status & one-time bootstrap into KV (when no AUTH_TOKEN exists)
+// ---------------------------------------------------------------------------
+app.get("/api/auth/status", async (c) => {
+  const state = await getAuthSetupState(c.env);
+  return c.json({
+    ok: true,
+    configured: state.configured,
+    needsSetup: !state.configured,
+    canBootstrap: !state.configured && state.hasKV,
+  });
+});
+
+app.post("/api/auth/bootstrap", async (c) => {
+  const origin = c.req.header("Origin") || "";
+  const host =
+    c.req.header("Host") ||
+    (() => {
+      try {
+        return new URL(c.req.url).host;
+      } catch {
+        return "";
+      }
+    })();
+  if (origin && origin !== "null") {
+    let sameOrigin = false;
+    if (host) {
+      try {
+        sameOrigin = new URL(origin).host === host;
+      } catch {
+        sameOrigin = origin.includes(host);
+      }
+    }
+    if (!sameOrigin) {
+      return c.json(
+        { error: { message: "Requisição cross-origin não permitida para bootstrap.", type: "forbidden" } },
+        403
+      );
+    }
+  }
+
+  if (!c.env.OMNI_KEYS) {
+    return c.json(
+      {
+        error: {
+          message:
+            "Namespace KV OMNI_KEYS não vinculado. Configure a variável AUTH_TOKEN manualmente em Settings → Variables and Secrets no Cloudflare Dashboard e clique em Deploy.",
+          type: "kv_unavailable",
+        },
+      },
+      503
+    );
+  }
+
+  invalidateCache();
+  const state = await getAuthSetupState(c.env);
+  if (state.configured) {
+    return c.json(
+      {
+        error: {
+          message:
+            "Instância já configurada. Faça login com seu AUTH_TOKEN atual ou altere a senha na aba Administração.",
+          type: "already_configured",
+        },
+      },
+      403
+    );
+  }
+
+  const body = (await c.req.json().catch(() => ({}))) as { token?: unknown };
+  const token = typeof body.token === "string" ? body.token.trim() : "";
+  if (token.length < 4) {
+    return c.json(
+      { error: { message: "A senha deve ter pelo menos 4 caracteres.", type: "validation" } },
+      400
+    );
+  }
+
+  try {
+    await mutateAdminConfig(c.env, (cfg) => {
+      if ((cfg.authToken && cfg.authToken.trim()) || (c.env.AUTH_TOKEN && c.env.AUTH_TOKEN.trim())) {
+        throw new Error("ALREADY_CONFIGURED");
+      }
+      cfg.authToken = token;
+    });
+  } catch (err: unknown) {
+    if (err instanceof Error && err.message === "ALREADY_CONFIGURED") {
+      return c.json(
+        {
+          error: {
+            message:
+              "Instância já configurada. Faça login com seu AUTH_TOKEN atual ou altere a senha na aba Administração.",
+            type: "already_configured",
+          },
+        },
+        403
+      );
+    }
+    throw err;
+  }
+
+  return c.json({
+    ok: true,
+    preview: maskSecret(token),
+    message: "Senha do administrador criada e salva no KV com sucesso.",
+  });
+});
+
+// ---------------------------------------------------------------------------
 // GET /v1/models — A-8: includes dynamic combos from admin config
 // ---------------------------------------------------------------------------
 app.get("/v1/models", async (c) => {
   const adminCfg = await getAdminConfig(c.env);
-  const comboModels = Object.values(adminCfg.combos)
+  const ctx = safeExecutionCtx(c);
+  const forceRefresh = c.req.query("refresh") === "1" || c.req.query("live") === "1";
+  const liveCatalog = await getLiveModelsCatalog(c.env, adminCfg, {
+    forceRefresh,
+    refreshIfMissing: true,
+    includeKeyless: forceRefresh,
+    ctx,
+  });
+
+  const effectiveCombos = buildEffectiveCombos(adminCfg, liveCatalog.forRegistry);
+  const comboModels = Object.values(effectiveCombos)
     .filter((cb) => cb.enabled)
     .map((cb) => ({
       id: cb.id,
@@ -176,7 +326,7 @@ app.get("/v1/models", async (c) => {
       description: cb.description,
     }));
 
-  const activeModels = listAllAvailableModels(adminCfg).map((m) => ({
+  const activeModels = listAllAvailableModels(adminCfg, liveCatalog.forRegistry).map((m) => ({
     id: m.modelId,
     object: "model",
     created: 1710000000,
@@ -184,6 +334,8 @@ app.get("/v1/models", async (c) => {
     permission: [],
     root: m.modelId,
     parent: null,
+    source: m.source,
+    ...(m.verifiedAt ? { verified_at: m.verifiedAt } : {}),
     pricing: m.pricing,
     context_length: m.context_length,
     capabilities: m.capabilities,
@@ -213,7 +365,7 @@ app.post("/v1/chat/completions", async (c) => {
       body = applyContextCompression(body, body.output_style || c.env.DEFAULT_OUTPUT_STYLE);
     }
     const _keyId = (c.get("principal") as { id: string } | null)?.id;
-    return await dispatchWithCascade(body, c.env, c.executionCtx as any, c.get('principal') as any);
+    return await dispatchWithCascade(body, c.env, safeExecutionCtx(c) as any, c.get('principal') as any);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     return new Response(
@@ -232,7 +384,7 @@ app.post("/v1/messages", async (c) => {
     const openAIBody = formatAnthropicToOpenAI(body);
     const stream = body.stream ?? false;
     const _princId = (c.get("principal") as { id: string } | null)?.id;
-    const response = await dispatchWithCascade(openAIBody, c.env, c.executionCtx as any, c.get('principal') as any);
+    const response = await dispatchWithCascade(openAIBody, c.env, safeExecutionCtx(c) as any, c.get('principal') as any);
     if (stream) {
       const transformer = createOpenAIToAnthropicTransformStream(body.model);
       const outStream = response.body ? response.body.pipeThrough(transformer) : null;
@@ -261,7 +413,7 @@ app.post("/v1/responses", async (c) => {
     stream: body.stream as boolean | undefined,
   };
   const _rspKeyId = (c.get("principal") as { id: string } | null)?.id;
-  return dispatchWithCascade(chatReq, c.env, c.executionCtx as any, c.get('principal') as any);
+  return dispatchWithCascade(chatReq, c.env, safeExecutionCtx(c) as any, c.get('principal') as any);
 });
 
 // ---------------------------------------------------------------------------
@@ -350,6 +502,7 @@ app.get("/api/oauth/antigravity/callback", async (c) => {
       projectId: tokens.project_id || "",
       email: tokens.email || "",
     });
+    await invalidateLiveModelsCache(c.env, "antigravity");
 
     return c.html(`<html><body style="font-family:sans-serif;background:#0b0f19;color:#fff;padding:2rem;text-align:center">
       <h2 style="color:#10b981">✅ Conta Google Conectada com Sucesso!</h2>
@@ -381,6 +534,7 @@ app.post("/api/oauth/antigravity/import", async (c) => {
         projectId: tokens.project_id || "",
         email: tokens.email || "",
       });
+      await invalidateLiveModelsCache(c.env, "antigravity");
 
       return c.json({ ok: true, message: `Autenticado com sucesso!${tokens.email ? ` Conta: ${tokens.email} ·` : ""} Projeto: ${tokens.project_id || "auto"}` });
     } catch (err: unknown) {
@@ -425,6 +579,7 @@ app.post("/api/oauth/antigravity/import", async (c) => {
   }
 
   await upsertAntigravityAccount(c.env, { refreshToken, projectId, email });
+  await invalidateLiveModelsCache(c.env, "antigravity");
   
   return c.json({ ok: true, message: `Credenciais do Antigravity validadas e salvas no pool.${email ? ` Conta: ${email} ·` : ""} Projeto: ${projectId}` });
 });

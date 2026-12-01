@@ -1,7 +1,7 @@
 import type { EnvBindings } from "@/types/provider";
 import { ANTIGRAVITY_PUBLIC_CONFIG } from "@/config/constants";
 import { normalizeProviderId } from "@/config/providerAliases";
-import { getStaticCatalog, listAllAvailableModels } from "@/config/modelRegistry";
+import { getStaticCatalog, listAllAvailableModels, type LiveProviderModelsInput } from "@/config/modelRegistry";
 import { PROVIDER_REGISTRY } from "@/config/providers";
 export interface ProviderCredential {
   apiKey: string;
@@ -93,10 +93,10 @@ export interface AdminConfig {
   antigravityConfig?: AntigravityOAuthConfig;
   providerBaseUrls?: Record<string, string>;
   /**
-   * AUTH_TOKEN persistido no KV pelo usuário via painel.
-   * Quando presente, sobrescreve o valor do wrangler.toml [vars],
+   * AUTH_TOKEN persistido no KV pelo usuário via First-Run Setup ou painel.
+   * Quando presente, sobrescreve o valor de env.AUTH_TOKEN do Worker,
    * sobrevivendo a redeploys e sync do fork do GitHub.
-   * Quando ausente, o sistema cai para c.env.AUTH_TOKEN (padrão "admin").
+   * Quando ausente, o sistema cai para c.env.AUTH_TOKEN (Variables/Secrets do Worker).
    */
   authToken?: string;
 }
@@ -113,7 +113,7 @@ const STATIC_COMBO_DEFINITIONS: Record<string, ComboConfig> = {
     description: "Roteamento inteligente para tarefas de programação",
     strategy: "priority",
     targets: [
-      { provider: "gemini", model: "gemini-3.8-flash", priority: 1 },
+      { provider: "gemini", model: "gemini-2.5-flash", priority: 1 },
       { provider: "groq", model: "qwen-2.5-coder-32b", priority: 2 },
       { provider: "cloudflare-ai", model: "@cf/qwen/qwen2.5-coder-32b-instruct", priority: 3 },
     ],
@@ -127,7 +127,7 @@ const STATIC_COMBO_DEFINITIONS: Record<string, ComboConfig> = {
     targets: [
       { provider: "groq", model: "llama-3.1-8b-instant", priority: 1 },
       { provider: "cloudflare-ai", model: "@cf/meta/llama-3.1-8b-instruct", priority: 2 },
-      { provider: "gemini", model: "gemini-3.8-flash", priority: 3 },
+      { provider: "gemini", model: "gemini-2.5-flash", priority: 3 },
     ],
     enabled: true,
   },
@@ -174,8 +174,11 @@ const PROVIDER_PRIORITY_TOOLS = [
  *
  * @param adminCfg Config atual do KV — se omitida, usa apenas os provedores embutidos.
  */
-export function buildDefaultCombos(adminCfg?: Partial<AdminConfig>): Record<string, ComboConfig> {
-  const allModels = listAllAvailableModels(adminCfg as AdminConfig | undefined);
+export function buildDefaultCombos(
+  adminCfg?: Partial<AdminConfig>,
+  liveCatalog?: Record<string, LiveProviderModelsInput | string[]>
+): Record<string, ComboConfig> {
+  const allModels = listAllAvailableModels(adminCfg as AdminConfig | undefined, liveCatalog);
 
   // --- omni-free: modelos gratuitos balanceados por provedor para failover real ---
   const sortedFree = allModels
@@ -202,7 +205,7 @@ export function buildDefaultCombos(adminCfg?: Partial<AdminConfig>): Record<stri
       ? freeModels.map((m, i) => ({ provider: m.providerId, model: m.modelId, priority: i + 1 }))
       : [
           // fallback estático se nenhum provedor estiver configurado
-          { provider: "gemini", model: "gemini-3.8-flash", priority: 1 },
+          { provider: "gemini", model: "gemini-2.5-flash", priority: 1 },
           { provider: "cloudflare-ai", model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", priority: 2 },
           { provider: "groq", model: "llama-3.3-70b-versatile", priority: 3 },
         ];
@@ -310,14 +313,21 @@ export function invalidateCache(): void {
  *  1. Default combos not in _deletedDefaultCombos
  *  2. Overlaid with admin-persisted combos (created / updated)
  */
-function mergeComos(p: Partial<AdminConfig>): Record<string, ComboConfig> {
+export function buildEffectiveCombos(
+  p: Partial<AdminConfig>,
+  liveCatalog?: Record<string, LiveProviderModelsInput | string[]>
+): Record<string, ComboConfig> {
   const deleted = new Set<string>(p._deletedDefaultCombos ?? []);
-  const dynamicDefaults = buildDefaultCombos(p);
+  const dynamicDefaults = buildDefaultCombos(p, liveCatalog);
   const base: Record<string, ComboConfig> = {};
   for (const [id, cfg] of Object.entries(dynamicDefaults)) {
     if (!deleted.has(id)) base[id] = cfg;
   }
   return { ...base, ...(p.combos ?? {}) };
+}
+
+function mergeComos(p: Partial<AdminConfig>): Record<string, ComboConfig> {
+  return buildEffectiveCombos(p);
 }
 
 /**

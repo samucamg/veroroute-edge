@@ -7,11 +7,12 @@ const keyRotationIndex: Record<string, number> = {};
 const keyCooldowns: Map<string, number> = new Map();
 const KV_COOLDOWN_PREFIX = "cooldown:";
 
-function environmentCredentials(env: EnvBindings, providerId: string): ProviderCredential[] {
+export function environmentCredentials(env: EnvBindings, providerId: string): ProviderCredential[] {
   const normId = normalizeProviderId(providerId);
   const e = env as any;
   const envKeyMap: Record<string, string | undefined> = {
     openai: env.OPENAI_API_KEYS || e.OPENAI_API_KEY,
+    anthropic: env.ANTHROPIC_API_KEYS || e.ANTHROPIC_API_KEY,
     azure: env.AZURE_OPENAI_API_KEYS || e.AZURE_OPENAI_API_KEY,
     bedrock: env.BEDROCK_API_KEYS || e.BEDROCK_API_KEY || e.AWS_BEARER_TOKEN,
     alibaba: env.ALIBABA_API_KEYS || e.ALIBABA_API_KEY || e.DASHSCOPE_API_KEY,

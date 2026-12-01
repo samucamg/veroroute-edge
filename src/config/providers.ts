@@ -23,6 +23,20 @@ export const PROVIDER_REGISTRY: Record<string, ProviderConfig> = {
     supportsTools: true,
     supportsVision: true,
   },
+  anthropic: {
+    id: "anthropic",
+    name: "Anthropic (Claude)",
+    baseUrl: "https://api.anthropic.com/v1",
+    authType: "anthropic",
+    protocol: "anthropic",
+    models: [],
+    freeTier: false,
+    costPerMillionInput: 3.0,
+    costPerMillionOutput: 15.0,
+    supportsStreaming: true,
+    supportsTools: true,
+    supportsVision: true,
+  },
   azure: {
     id: "azure",
     name: "Azure OpenAI Service",
@@ -81,7 +95,6 @@ export const PROVIDER_REGISTRY: Record<string, ProviderConfig> = {
     authType: "query",
     models: [
       "gemini-3.8-flash",
-      "gemini-3.8-pro",
       "gemini-2.5-pro",
       "gemini-2.5-flash",
       "gemini-2.5-flash-thinking-preview",
@@ -192,9 +205,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderConfig> = {
     name: "Cerebras Inference",
     baseUrl: "https://api.cerebras.ai/v1",
     authType: "bearer",
-    // Cerebras hoje expoe gpt-oss-120b e qwen-3.8-27b (ambos exigem plano pago);
-    // llama3.3-70b e llama3.1-8b retornam 404 para contas novas.
-    models: ["gpt-oss-120b", "qwen-3.8-27b", "llama3.3-70b", "llama3.1-8b"],
+    models: ["gpt-oss-120b", "llama3.3-70b", "llama3.1-8b"],
     freeTier: true,
     costPerMillionInput: 0,
     costPerMillionOutput: 0,
@@ -252,7 +263,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderConfig> = {
     baseUrl: "https://gen.pollinations.ai/v1",
     authType: "bearer",
     // Alias gratuito atual e modelos de texto retornados pelo catalogo oficial.
-    models: ["openai", "deepseek/deepseek-v4.1-flash", "qwen/qwen3.8-flash", "openai/gpt-oss-20b"],
+    models: ["openai", "deepseek/deepseek-v4.1-flash", "openai/gpt-oss-20b"],
     freeTier: true,
     costPerMillionInput: 0,
     costPerMillionOutput: 0,
@@ -308,7 +319,7 @@ export const PROVIDER_REGISTRY: Record<string, ProviderConfig> = {
     name: "DeepSeek API",
     baseUrl: "https://api.deepseek.com/v1",
     authType: "bearer",
-    models: ["deepseek-chat", "deepseek-reasoner", "deepseek-flash", "deepseek-v4-pro"],
+    models: ["deepseek-chat", "deepseek-reasoner"],
     freeTier: false,
     costPerMillionInput: 0.14,
     costPerMillionOutput: 0.28,
