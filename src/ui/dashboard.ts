@@ -26,39 +26,92 @@ export function renderDashboardHtml(): string {
   <title>VeroRoute Edge — Serverless AI Gateway</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #0b0f19;
-      --card-bg: rgba(18, 24, 38, 0.7);
-      --card-border: rgba(255, 255, 255, 0.08);
-      --card-hover: rgba(255, 255, 255, 0.12);
-      --primary: #38bdf8;
-      --primary-glow: rgba(56, 189, 248, 0.25);
-      --accent: #818cf8;
+      --bg: #05070d;
+      --bg-2: #0a0f1a;
+      --panel: rgba(13, 19, 31, 0.72);
+      --panel-solid: #0d131f;
+      --panel-2: rgba(22, 30, 46, 0.66);
+      --line: rgba(148, 163, 184, 0.14);
+      --line-2: rgba(148, 163, 184, 0.24);
+      --text: #e6edf3;
+      --text-2: #c3cdd9;
+      --muted: #8b98ab;
+      --cyan: #22d3ee;
       --emerald: #10b981;
+      --mint: #34f5c5;
+      --amber: #fbbf24;
+      --danger: #fb7185;
+      --violet: #a78bfa;
+      --grad: linear-gradient(120deg, #22d3ee 0%, #10b981 100%);
+      --radius: 18px;
+      --radius-sm: 12px;
+      --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.7);
+      --glow: 0 0 0 1px rgba(34, 211, 238, 0.35), 0 18px 50px -18px rgba(34, 211, 238, 0.45);
+      --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --display: 'Space Grotesk', sans-serif;
+      --mono: 'JetBrains Mono', monospace;
+
+      /* Aliases usados pelo markup e pelo JS do painel */
+      --card-bg: var(--panel);
+      --card-border: var(--line);
+      --card-hover: rgba(255, 255, 255, 0.08);
+      --primary: var(--cyan);
+      --primary-glow: rgba(34, 211, 238, 0.28);
+      --accent: var(--emerald);
+      --secondary: var(--emerald);
       --emerald-glow: rgba(16, 185, 129, 0.2);
-      --amber: #f59e0b;
-      --rose: #f43f5e;
-      --text: #f1f5f9;
-      --text-muted: #94a3b8;
+      --rose: var(--danger);
+      --text-muted: var(--muted);
+      --text-main: var(--text);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { overflow-x: hidden; }
     body {
-      font-family: 'Outfit', sans-serif;
-      background: radial-gradient(circle at top, #131d36 0%, #080c14 100%);
+      position: relative;
+      font-family: var(--font);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 10% 15%, rgba(34, 211, 238, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 90% 25%, rgba(16, 185, 129, 0.06) 0%, transparent 45%),
+        linear-gradient(180deg, #05070d 0%, #070a12 100%);
+      background-attachment: fixed;
       color: var(--text);
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       overflow-x: hidden;
+      line-height: 1.6;
     }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+      background-size: 32px 32px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    header, main { position: relative; z-index: 1; }
+    h1, h2, h3, h4, h5, h6 { font-family: var(--display); letter-spacing: -0.03em; }
+
+    /* Barras de rolagem */
+    * { scrollbar-width: thin; scrollbar-color: rgba(34, 211, 238, 0.35) transparent; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 9999px; border: 2px solid transparent; background-clip: content-box; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(34, 211, 238, 0.5); background-clip: content-box; }
+    ::selection { background: rgba(34, 211, 238, 0.3); color: #fff; }
 
     header {
-      background: rgba(11, 15, 25, 0.85);
-      backdrop-filter: blur(16px);
-      border-bottom: 1px solid var(--card-border);
+      background: rgba(5, 7, 13, 0.82);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--line);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
       padding: 0.75rem 1.5rem;
       display: flex;
       justify-content: space-between;
@@ -73,44 +126,47 @@ export function renderDashboardHtml(): string {
     .brand {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 0.75rem;
     }
 
     .brand-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, var(--primary), var(--accent));
+      width: 44px;
+      height: 44px;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 0 15px var(--primary-glow);
+      flex-shrink: 0;
     }
 
     .brand-title {
+      font-family: var(--display);
       font-size: 1.25rem;
       font-weight: 700;
-      letter-spacing: -0.5px;
-      background: linear-gradient(to right, #fff, #93c5fd);
+      letter-spacing: -0.02em;
+      background: var(--grad);
       -webkit-background-clip: text;
+      background-clip: text;
       -webkit-text-fill-color: transparent;
     }
 
     .badge-edge {
-      font-size: 0.7rem;
+      font-family: var(--mono);
+      font-size: 0.68rem;
       font-weight: 600;
-      padding: 2px 8px;
+      letter-spacing: 0.06em;
+      padding: 3px 10px;
       border-radius: 9999px;
-      background: rgba(56, 189, 248, 0.15);
-      color: var(--primary);
-      border: 1px solid rgba(56, 189, 248, 0.3);
+      background: rgba(34, 211, 238, 0.12);
+      color: var(--cyan);
+      border: 1px solid rgba(34, 211, 238, 0.3);
       text-transform: uppercase;
     }
 
     .badge-upstream {
-      background: rgba(129, 140, 248, 0.15);
-      color: #c7d2fe;
-      border: 1px solid rgba(129, 140, 248, 0.35);
+      background: rgba(16, 185, 129, 0.12);
+      color: var(--mint);
+      border: 1px solid rgba(16, 185, 129, 0.35);
       text-decoration: none;
       display: inline-flex;
       align-items: center;
@@ -119,60 +175,67 @@ export function renderDashboardHtml(): string {
     }
 
     .badge-upstream:hover {
-      background: rgba(129, 140, 248, 0.28);
+      background: rgba(16, 185, 129, 0.24);
       color: #fff;
-      border-color: rgba(129, 140, 248, 0.6);
+      border-color: rgba(52, 245, 197, 0.6);
     }
 
     nav {
       display: flex;
-      gap: 0.4rem;
+      gap: 0.3rem;
       flex-wrap: wrap;
       align-items: center;
+      background: var(--panel);
+      padding: 0.3rem 0.4rem;
+      border-radius: 22px;
+      border: 1px solid var(--line);
     }
 
     .nav-btn {
       background: transparent;
       border: 1px solid transparent;
-      color: var(--text-muted);
-      font-size: 0.85rem;
+      color: var(--muted);
+      font-family: var(--font);
+      font-size: 0.84rem;
       font-weight: 500;
-      padding: 0.45rem 0.85rem;
-      border-radius: 8px;
+      padding: 0.45rem 0.9rem;
+      border-radius: 9999px;
       cursor: pointer;
-      transition: all 0.2s;
+      transition: all 0.2s ease;
       white-space: nowrap;
     }
 
     .nav-btn:hover {
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.05);
-      border-color: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      background: rgba(255, 255, 255, 0.06);
     }
 
     .nav-btn.active {
-      color: var(--primary);
-      background: rgba(56, 189, 248, 0.12);
-      border-color: rgba(56, 189, 248, 0.3);
+      color: #05070d;
+      background: var(--grad);
+      border-color: transparent;
       font-weight: 600;
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.35);
     }
 
     .nav-btn.nav-admin {
-      border-color: rgba(129, 140, 248, 0.4);
-      background: rgba(129, 140, 248, 0.12);
-      color: #c7d2fe;
+      border-color: rgba(16, 185, 129, 0.4);
+      background: rgba(16, 185, 129, 0.12);
+      color: var(--mint);
     }
 
     .nav-btn.nav-admin:hover {
-      background: rgba(129, 140, 248, 0.22);
+      background: rgba(16, 185, 129, 0.24);
       color: #fff;
     }
+
+    .nav-btn.nav-admin.active { color: #05070d; background: var(--grad); }
 
     /* Modal & Combo Styles */
     .modal-overlay {
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(0, 0, 0, 0.78);
+      background: rgba(2, 4, 9, 0.78);
       backdrop-filter: blur(8px);
       display: none;
       align-items: center;
@@ -182,15 +245,15 @@ export function renderDashboardHtml(): string {
     }
     .modal-overlay.active { display: flex; animation: fadeIn 0.2s ease; }
     .modal-card {
-      background: #101626;
-      border: 1px solid var(--card-border);
-      border-radius: 16px;
+      background: var(--panel-solid);
+      border: 1px solid var(--line-2);
+      border-radius: var(--radius);
       padding: 1.75rem;
       max-width: 620px;
       width: 100%;
       max-height: 90vh;
       overflow-y: auto;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      box-shadow: var(--shadow);
     }
     .combo-target-item {
       display: flex;
@@ -198,26 +261,27 @@ export function renderDashboardHtml(): string {
       justify-content: space-between;
       padding: 0.5rem 0.75rem;
       background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--card-border);
-      border-radius: 8px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
       margin-bottom: 0.4rem;
       font-size: 0.85rem;
     }
     .badge-latency {
-      font-size: 0.75rem;
+      font-family: var(--mono);
+      font-size: 0.72rem;
       font-weight: 600;
       padding: 2px 8px;
       border-radius: 9999px;
     }
     .badge-latency.ok {
-      background: rgba(16, 185, 129, 0.15);
+      background: rgba(16, 185, 129, 0.12);
       color: var(--emerald);
       border: 1px solid rgba(16, 185, 129, 0.3);
     }
     .badge-latency.err {
-      background: rgba(244, 63, 94, 0.15);
-      color: var(--rose);
-      border: 1px solid rgba(244, 63, 94, 0.3);
+      background: rgba(251, 113, 133, 0.12);
+      color: var(--danger);
+      border: 1px solid rgba(251, 113, 133, 0.3);
     }
     .toast-container {
       position: fixed;
@@ -230,13 +294,13 @@ export function renderDashboardHtml(): string {
       pointer-events: none;
     }
     .toast {
-      background: #1e293b;
-      color: #f8fafc;
+      background: var(--panel-solid);
+      color: var(--text);
       padding: 0.75rem 1.25rem;
-      border-radius: 8px;
-      border: 1px solid var(--card-border);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-2);
       font-size: 0.85rem;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      box-shadow: var(--shadow);
       opacity: 0;
       transform: translateY(10px);
       transition: all 0.25s ease;
@@ -244,31 +308,32 @@ export function renderDashboardHtml(): string {
       max-width: 400px;
     }
     .toast.active { opacity: 1; transform: translateY(0); }
-    .toast-success { border-color: rgba(16, 185, 129, 0.5); background: #064e3b; color: #a7f3d0; }
-    .toast-error { border-color: rgba(244, 63, 94, 0.5); background: #881337; color: #fecdd3; }
-    .toast-info { border-color: rgba(56, 189, 248, 0.5); background: #0c4a6e; color: #bae6fd; }
+    .toast-success { border-color: rgba(16, 185, 129, 0.5); background: #06281f; color: #a7f3d0; }
+    .toast-error { border-color: rgba(251, 113, 133, 0.5); background: #35101a; color: #fecdd3; }
+    .toast-info { border-color: rgba(34, 211, 238, 0.5); background: #082b33; color: #a5f3fc; }
     .model-tag {
       display: inline-flex;
       align-items: center;
       gap: 0.35rem;
-      background: rgba(56, 189, 248, 0.1);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      color: var(--primary);
+      background: rgba(34, 211, 238, 0.1);
+      border: 1px solid rgba(34, 211, 238, 0.25);
+      color: var(--cyan);
       padding: 0.2rem 0.55rem;
-      border-radius: 6px;
+      border-radius: 9999px;
       font-size: 0.78rem;
-      font-family: monospace;
+      font-family: var(--mono);
     }
     .model-tag .remove-btn {
-      color: var(--rose);
+      color: var(--danger);
       cursor: pointer;
       font-weight: bold;
       padding: 0 0.2rem;
       border-radius: 3px;
     }
     .model-tag .remove-btn:hover {
-      background: rgba(244, 63, 94, 0.2);
+      background: rgba(251, 113, 133, 0.2);
     }
+    /* Busca/lista de modelos: fundo claro com texto escuro (contraste, commits 15c7bb7 e ba4a136) */
     .model-select-item {
       display: flex;
       align-items: center;
@@ -277,19 +342,19 @@ export function renderDashboardHtml(): string {
       padding: 0.6rem 0.75rem;
       background: #f8fafc !important;
       border: 1px solid #94a3b8;
-      border-radius: 6px;
+      border-radius: 10px;
       color: #0f172a !important;
       font-size: 0.8rem;
     }
-    .model-select-item:hover { background: #e2e8f0 !important; border-color: #38bdf8; }
+    .model-select-item:hover { background: #e2e8f0 !important; border-color: #0e7488; }
     .model-select-item > div > * { color: #0f172a; }
     .model-select-name { color: #020617 !important; opacity: 1 !important; font-weight: 700; }
-    #mpm-discovered-list { background: #e2e8f0 !important; padding: 0.5rem; border: 1px solid #94a3b8; border-radius: 8px; }
+    #mpm-discovered-list { background: #e2e8f0 !important; padding: 0.5rem; border: 1px solid #94a3b8; border-radius: 12px; }
     #mpm-model-search, #adm-model-search { color: #0f172a !important; background: #ffffff !important; border-color: #94a3b8 !important; }
     #mpm-model-search::placeholder, #adm-model-search::placeholder { color: #475569 !important; opacity: 1; }
-    .admin-model-result { display:flex; justify-content:space-between; align-items:center; gap:0.6rem; padding:0.65rem 0.75rem; margin-bottom:0.35rem; background:#f8fafc !important; color:#0f172a !important; border:1px solid #94a3b8; border-radius:6px; }
+    .admin-model-result { display:flex; justify-content:space-between; align-items:center; gap:0.6rem; padding:0.65rem 0.75rem; margin-bottom:0.35rem; background:#f8fafc !important; color:#0f172a !important; border:1px solid #94a3b8; border-radius:10px; }
     .admin-model-result * { color:#0f172a; }
-    #adm-model-results { background:#e2e8f0; padding:0.5rem; border-radius:8px; }
+    #adm-model-results { background:#e2e8f0; padding:0.5rem; border-radius:12px; }
     #adm-model-results:empty { display:none; }
     .model-select-item { min-height: 36px; }
     .model-select-item > div { min-width: 0; flex: 1 1 auto; }
@@ -297,7 +362,7 @@ export function renderDashboardHtml(): string {
       width: 18px !important; height: 18px !important; min-width: 18px !important; max-width: 18px !important;
       padding: 0 !important; margin: 0 0.4rem 0 0 !important; border-radius: 4px !important;
       background: #ffffff !important; border: 1px solid #94a3b8 !important;
-      color: #0f172a !important; accent-color: #38bdf8; flex-shrink: 0; box-shadow: none !important;
+      color: #0f172a !important; accent-color: #10b981; flex-shrink: 0; box-shadow: none !important;
       opacity: 1 !important; appearance: auto;
     }
     .model-select-item .model-select-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 auto; }
@@ -305,27 +370,28 @@ export function renderDashboardHtml(): string {
       background: #0f172a !important;
       color: #f8fafc !important;
       border: 1px solid #475569 !important;
+      box-shadow: none !important;
       flex-shrink: 0;
     }
     .model-select-item .btn:hover, .model-select-item .btn-secondary:hover {
       background: #1e293b !important;
-      color: #38bdf8 !important;
-      border-color: #38bdf8 !important;
+      color: var(--cyan) !important;
+      border-color: var(--cyan) !important;
     }
 
     main {
       flex: 1;
-      max-width: 1200px;
+      max-width: 1240px;
       width: 100%;
       margin: 0 auto;
       padding: 2rem 1.5rem;
     }
 
     .tab-pane { display: none; }
-    .tab-pane.active { display: block; animation: fadeIn 0.3s ease; }
+    .tab-pane.active { display: block; animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
 
     @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(6px); }
+      from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
@@ -337,23 +403,30 @@ export function renderDashboardHtml(): string {
     }
 
     .stat-card {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 16px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
       padding: 1.25rem;
       backdrop-filter: blur(12px);
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+      box-shadow: var(--shadow);
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
+    .stat-card:hover { border-color: rgba(34, 211, 238, 0.4); }
 
     .stat-title {
-      font-size: 0.85rem;
-      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
       margin-bottom: 0.5rem;
     }
 
     .stat-val {
+      font-family: var(--display);
       font-size: 1.75rem;
       font-weight: 700;
+      letter-spacing: -0.03em;
       color: #fff;
     }
 
@@ -364,17 +437,20 @@ export function renderDashboardHtml(): string {
     }
 
     .card {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 16px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
       padding: 1.5rem;
       margin-bottom: 1.5rem;
       backdrop-filter: blur(12px);
+      box-shadow: var(--shadow);
     }
 
     .card-title {
+      font-family: var(--display);
       font-size: 1.15rem;
       font-weight: 600;
+      letter-spacing: -0.02em;
       margin-bottom: 1rem;
       display: flex;
       align-items: center;
@@ -388,14 +464,16 @@ export function renderDashboardHtml(): string {
     }
 
     .provider-box {
-      background: rgba(0, 0, 0, 0.25);
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
+      background: rgba(5, 7, 13, 0.45);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
       padding: 1rem;
       display: flex;
       flex-direction: column;
       gap: 0.5rem;
+      transition: border-color 0.2s;
     }
+    .provider-box:hover { border-color: rgba(34, 211, 238, 0.35); }
 
     .provider-header {
       display: flex;
@@ -404,6 +482,7 @@ export function renderDashboardHtml(): string {
     }
 
     .provider-name {
+      font-family: var(--display);
       font-weight: 600;
       font-size: 0.95rem;
     }
@@ -417,61 +496,74 @@ export function renderDashboardHtml(): string {
     }
 
     .btn {
-      background: linear-gradient(135deg, var(--primary), var(--accent));
-      color: #fff;
-      border: none;
-      padding: 0.6rem 1.25rem;
-      border-radius: 8px;
+      background: var(--grad);
+      color: #05070d;
+      border: 1px solid transparent;
+      padding: 0.55rem 1.2rem;
+      border-radius: 9999px;
+      font-family: var(--font);
       font-weight: 600;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 0.5rem;
-      transition: opacity 0.2s;
+      box-shadow: 0 10px 25px -5px rgba(34, 211, 238, 0.4);
+      transition: all 0.25s ease;
     }
 
-    .btn:hover { opacity: 0.9; }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 15px 30px -5px rgba(34, 211, 238, 0.6); }
+    .btn:focus-visible, .nav-btn:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 
     .btn-secondary {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text);
-      border: 1px solid var(--card-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: #fff;
+      border: 1px solid var(--line-2);
+      box-shadow: none;
     }
 
     .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.1);
+      border-color: var(--cyan);
+      box-shadow: 0 0 15px rgba(34, 211, 238, 0.2);
+      transform: none;
     }
 
     input, select, textarea {
       width: 100%;
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid var(--card-border);
-      color: #fff;
-      border-radius: 8px;
+      background: rgba(5, 7, 13, 0.55);
+      border: 1px solid var(--line-2);
+      color: var(--text);
+      border-radius: var(--radius-sm);
       padding: 0.75rem 1rem;
       font-family: inherit;
       font-size: 0.9rem;
       margin-top: 0.5rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
+    select { color-scheme: dark; }
+    input::placeholder, textarea::placeholder { color: #64748b; }
 
     input:focus, select:focus, textarea:focus {
       outline: none;
-      border-color: var(--primary);
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.18);
     }
+    input[type=checkbox], input[type=radio] { accent-color: var(--emerald); }
 
     pre, code {
-      font-family: 'JetBrains Mono', monospace;
+      font-family: var(--mono);
     }
 
     .code-box {
-      background: #050811;
-      border: 1px solid var(--card-border);
-      border-radius: 10px;
+      background: #03050a;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
       padding: 1rem;
       font-size: 0.85rem;
       overflow-x: auto;
-      color: #38bdf8;
+      color: var(--mint);
       position: relative;
     }
 
@@ -479,9 +571,9 @@ export function renderDashboardHtml(): string {
       display: flex;
       flex-direction: column;
       height: 400px;
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
-      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: rgba(5, 7, 13, 0.45);
       overflow-y: auto;
       padding: 1rem;
       gap: 1rem;
@@ -490,38 +582,44 @@ export function renderDashboardHtml(): string {
     .msg {
       max-width: 80%;
       padding: 0.75rem 1rem;
-      border-radius: 12px;
+      border-radius: var(--radius-sm);
       font-size: 0.9rem;
       line-height: 1.5;
     }
 
     .msg-user {
       align-self: flex-end;
-      background: #1e3a8a;
-      color: #fff;
+      background: var(--grad);
+      color: #05070d;
+      font-weight: 500;
     }
 
     .msg-bot {
       align-self: flex-start;
       background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--card-border);
+      border: 1px solid var(--line);
     }
 
 
     /* M-6: Responsive layout for mobile/tablet */
     @media (max-width: 768px) {
-      header { flex-direction: column; gap: 0.5rem; padding: 0.5rem 0.75rem; }
+      header { flex-direction: column; align-items: stretch; gap: 0.5rem; padding: 0.5rem 0.75rem; }
       .brand-text h1 { font-size: 0.95rem; }
       .brand-text .tagline { display: none; }
-      nav { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-      nav .nav-btn { font-size: 0.7rem; padding: 0.35rem 0.55rem; white-space: nowrap; }
+      nav { width: 100%; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 9999px; }
+      nav .nav-btn { font-size: 0.72rem; padding: 0.4rem 0.7rem; white-space: nowrap; flex-shrink: 0; }
+      main { padding: 1rem 0.75rem; }
       .container { padding: 0.75rem; }
       .card { padding: 1rem; }
+      .modal-card { padding: 1.1rem; }
       .modal-content { width: 95vw; max-height: 90vh; }
+      .toast-container { left: 0.75rem; right: 0.75rem; bottom: 0.75rem; }
+      .toast { max-width: none; }
     }
     @media (max-width: 480px) {
       .brand-icon { display: none; }
-      nav .nav-btn { font-size: 0.65rem; padding: 0.3rem 0.4rem; }
+      .grid-stats { grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+      .stat-val { font-size: 1.4rem; }
     }
 
   </style>
@@ -529,7 +627,7 @@ export function renderDashboardHtml(): string {
 <body>
   <header>
     <div class="brand">
-      <div class="brand-icon">⚡</div>
+      <div class="brand-icon"><img src="https://cdn.inglescurso.org/file/1bcQSpD9hFiY_mSP8ZwmdynzrWz1kDijY/veroroute-edge_1788803925.png" alt="VeroRoute Edge" width="42" height="42" style="object-view-box: inset(14% 23% 32% 23%); object-fit: contain; display: block;"></div>
       <div>
         <div class="brand-title">VeroRoute Edge</div>
       </div>
@@ -550,8 +648,8 @@ export function renderDashboardHtml(): string {
       <a class="nav-btn" href="${DOCS_SITE_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">📚 Documentação ↗</a>
       <a class="nav-btn" href="${DOCS_SITE_API_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">🔌 Endpoints ↗</a>
       <button class="nav-btn nav-admin" onclick="showTab('admin')">⚙️ Administração</button>
-      <button class="nav-btn" onclick="openAboutModal()" style="border: 1px solid rgba(129,140,248,0.3); color: #c7d2fe;">ℹ️ Sobre & Upstream</button>
-      <button id="btn-admin-auth-header" class="nav-btn" style="border: 1px solid rgba(56,189,248,0.3); color: var(--primary);" onclick="openAdminAuthModal()">🔑 Autenticar</button>
+      <button class="nav-btn" onclick="openAboutModal()" style="border: 1px solid rgba(16, 185, 129,0.3); color: #34f5c5;">ℹ️ Sobre & Upstream</button>
+      <button id="btn-admin-auth-header" class="nav-btn" style="border: 1px solid rgba(34, 211, 238,0.3); color: var(--primary);" onclick="openAdminAuthModal()">🔑 Autenticar</button>
     </nav>
   </header>
 
@@ -564,15 +662,15 @@ export function renderDashboardHtml(): string {
           <div>
             <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; flex-wrap: wrap;">
               <span style="font-size: 1.15rem; font-weight: 700; color: #fff;">⚡ VeroRoute Edge</span>
-              <span class="badge-edge" style="background: rgba(56, 189, 248, 0.15); color: var(--primary);">v${APP_VERSION}</span>
+              <span class="badge-edge" style="background: rgba(34, 211, 238, 0.15); color: var(--primary);">v${APP_VERSION}</span>
               <span class="badge-edge" style="background: rgba(16, 185, 129, 0.15); color: var(--emerald);">Commit: ${APP_COMMIT_SHA}</span>
-              <span class="badge-edge" style="background: rgba(129, 140, 248, 0.15); color: #c7d2fe;">Upstream Oficial</span>
+              <span class="badge-edge" style="background: rgba(16, 185, 129, 0.15); color: #34f5c5;">Upstream Oficial</span>
             </div>
             <p style="color: var(--text-muted); font-size: 0.88rem; line-height: 1.5; margin-bottom: 0.4rem;">
               Repositório Upstream: <a href="${UPSTREAM_REPO_URL}" target="_blank" rel="noopener noreferrer" style="color: var(--primary); text-decoration: none; font-weight: 600;">github.com/${UPSTREAM_REPO_NAME} ↗</a>
             </p>
             <p style="color: #94a3b8; font-size: 0.82rem; line-height: 1.5;">
-              Criado por <strong>${UPSTREAM_AUTHOR}</strong> · Inspirado diretamente na robustez do <a href="${OMNIROUTE_URL}" target="_blank" rel="noopener noreferrer" style="color: #a5b4fc; text-decoration: none;">${OMNIROUTE_INSPIRATION} ↗</a> e na arquitetura do VeroRoute.
+              Criado por <strong>${UPSTREAM_AUTHOR}</strong> · Inspirado diretamente na robustez do <a href="${OMNIROUTE_URL}" target="_blank" rel="noopener noreferrer" style="color: #34f5c5; text-decoration: none;">${OMNIROUTE_INSPIRATION} ↗</a> e na arquitetura do VeroRoute.
             </p>
           </div>
           <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
@@ -795,7 +893,7 @@ curl -X POST https://seu-worker.workers.dev/v1/search \\
           <div>
             <div style="font-size: 0.9rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
               <span>Status da Conexão:</span>
-              <span id="agy-badge-configured" class="badge-edge" style="background: rgba(245,158,11,0.15); color: var(--amber); border-color: rgba(245,158,11,0.3);">Verificando...</span>
+              <span id="agy-badge-configured" class="badge-edge" style="background: rgba(251, 191, 36,0.15); color: var(--amber); border-color: rgba(251, 191, 36,0.3);">Verificando...</span>
             </div>
             <div id="agy-detail-text" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.35rem;">
               Verificando credenciais no KV OMNI_KEYS e variáveis de ambiente...
@@ -814,7 +912,7 @@ curl -X POST https://seu-worker.workers.dev/v1/search \\
             <div style="font-size: 0.92rem; font-weight: 600;">
               👥 Contas Google Conectadas <span id="agy-accounts-count" class="badge-edge" style="margin-left: 0.4rem;">0</span>
             </div>
-            <button id="agy-clear-all-btn" type="button" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.78rem; display: none; border-color: rgba(239,68,68,0.4); color: #fca5a5;" onclick="clearAllAntigravityAccounts()">
+            <button id="agy-clear-all-btn" type="button" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.78rem; display: none; border-color: rgba(251, 113, 133,0.4); color: #fecdd3;" onclick="clearAllAntigravityAccounts()">
               🗑️ Remover Todas
             </button>
           </div>
@@ -824,7 +922,7 @@ curl -X POST https://seu-worker.workers.dev/v1/search \\
         </div>
 
         <!-- Passo a Passo Autorização -->
-        <div style="background: rgba(56, 189, 248, 0.03); border: 1px solid rgba(56, 189, 248, 0.15); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.75rem;">
+        <div style="background: rgba(34, 211, 238, 0.03); border: 1px solid rgba(34, 211, 238, 0.15); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.75rem;">
           <h4 style="font-size: 0.95rem; margin-bottom: 0.5rem; color: var(--primary);">⚙️ Como Autenticar (Headless OAuth)</h4>
           <p style="color: var(--text-muted); font-size: 0.82rem; line-height: 1.5; margin-bottom: 1rem;">
             O login com Google não permite redirecionar de volta para este domínio automaticamente. Siga os passos abaixo:
@@ -972,7 +1070,7 @@ response = client.chat.completions.create(
 print(response.choices[0].message.content)
         </div>
 
-        <h4 style="margin: 1.5rem 0 0.5rem 0; color: #38bdf8;">4. DeepSeek Harness (DSH) — Orquestrador de Agentes DeepSeek AI</h4>
+        <h4 style="margin: 1.5rem 0 0.5rem 0; color: #22d3ee;">4. DeepSeek Harness (DSH) — Orquestrador de Agentes DeepSeek AI</h4>
         <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 0.5rem;">
           O <strong>DeepSeek Harness (<code>dsh</code>)</strong> é o framework oficial e modular de orquestração de agentes autônomos da DeepSeek AI. Aponte o DSH diretamente para o seu VeroRoute Edge e utilize failover e combos como modelos de execução:
         </p>
@@ -997,12 +1095,12 @@ dsh --model combo-super-payload
     <!-- TAB 8: ADMINISTRACAO -->
     <div id="tab-admin" class="tab-pane">
       <!-- CARD UPSTREAM & INSTÂNCIA NO ADMIN -->
-      <div class="card" style="border-left: 4px solid var(--accent); background: linear-gradient(135deg, rgba(30, 27, 75, 0.5) 0%, rgba(18, 24, 38, 0.85) 100%); margin-bottom: 1.5rem;">
+      <div class="card" style="border-left: 4px solid var(--accent); background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(13, 19, 31, 0.85) 100%); margin-bottom: 1.5rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
           <div>
             <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem; flex-wrap: wrap;">
               <span style="font-size: 1.05rem; font-weight: 700; color: #fff;">🔒 Instância VeroRoute Edge</span>
-              <span class="badge-edge" style="background: rgba(129, 140, 248, 0.2); color: #c7d2fe;">v${APP_VERSION} · ${APP_COMMIT_SHA}</span>
+              <span class="badge-edge" style="background: rgba(16, 185, 129, 0.2); color: #34f5c5;">v${APP_VERSION} · ${APP_COMMIT_SHA}</span>
               <span class="badge-edge" style="background: rgba(16, 185, 129, 0.15); color: var(--emerald);">Edge Cloudflare</span>
             </div>
             <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 0.35rem;">
@@ -1181,9 +1279,9 @@ dsh --model combo-super-payload
           Defina aqui a sua senha personalizada, que será gravada no <strong>Cloudflare KV</strong> e sincronizada no seu navegador.
           Ela <strong>sobrevive a qualquer redeploy, atualização de código ou Sync Fork do GitHub</strong>, tendo prioridade absoluta sobre a variável/secret <code>AUTH_TOKEN</code> configurada no Cloudflare Worker.
         </p>
-        <div style="background: rgba(56, 189, 248, 0.05); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 8px; padding: 0.6rem 0.85rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.75rem;">
+        <div style="background: rgba(34, 211, 238, 0.05); border: 1px solid rgba(34, 211, 238, 0.2); border-radius: 8px; padding: 0.6rem 0.85rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.75rem;">
           <span style="font-size: 0.82rem; color: var(--text-muted);">Usuário Mestre:</span>
-          <code style="font-size: 0.88rem; font-weight: bold; color: var(--primary); background: rgba(56,189,248,0.15); padding: 0.15rem 0.5rem; border-radius: 4px;">admin</code>
+          <code style="font-size: 0.88rem; font-weight: bold; color: var(--primary); background: rgba(34, 211, 238,0.15); padding: 0.15rem 0.5rem; border-radius: 4px;">admin</code>
           <span style="font-size: 0.75rem; color: var(--text-muted);">(Fixo no painel e na API)</span>
         </div>
         <div style="display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap; margin-bottom: 0.75rem;">
@@ -1192,7 +1290,7 @@ dsh --model combo-super-payload
             <input type="password" id="server-auth-token-input" placeholder="Digite a nova senha do admin..." style="width:100%; font-family:monospace;" oninput="checkAuthTokenStrength(this.value)">
           </div>
           <button class="btn" onclick="saveServerAuthToken()" style="white-space:nowrap;">💾 Salvar Nova Senha no KV</button>
-          <button id="btn-reset-auth-token" class="btn btn-secondary" onclick="resetServerAuthToken()" style="display:none; white-space:nowrap; color:var(--rose); border-color:rgba(244,63,94,0.3);" title="Remove a senha customizada do KV e volta a usar a variável AUTH_TOKEN configurada no Worker">🗑️ Usar AUTH_TOKEN do Worker</button>
+          <button id="btn-reset-auth-token" class="btn btn-secondary" onclick="resetServerAuthToken()" style="display:none; white-space:nowrap; color:var(--rose); border-color:rgba(251, 113, 133,0.3);" title="Remove a senha customizada do KV e volta a usar a variável AUTH_TOKEN configurada no Worker">🗑️ Usar AUTH_TOKEN do Worker</button>
         </div>
         <div id="server-auth-token-strength" style="font-size:0.78rem; color:var(--text-muted); margin-bottom:0.5rem;"></div>
         <div id="server-auth-token-info" style="font-size:0.8rem; color:var(--text-muted); margin-top:0.25rem;"></div>
@@ -1332,15 +1430,15 @@ dsh --model combo-super-payload
       </div>
 
       <!-- Badge de Usuário Fixo -->
-      <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); padding: 0.65rem 0.85rem; border-radius: 8px; margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between;">
+      <div style="background: rgba(34, 211, 238, 0.08); border: 1px solid rgba(34, 211, 238, 0.25); padding: 0.65rem 0.85rem; border-radius: 8px; margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between;">
         <span style="font-size: 0.82rem; color: var(--text-muted);">Usuário do Sistema:</span>
-        <span style="font-family: monospace; font-weight: 700; color: var(--primary); background: rgba(56, 189, 248, 0.15); padding: 0.15rem 0.55rem; border-radius: 4px; font-size: 0.88rem;">admin <span style="font-size: 0.72rem; font-weight: 400; color: var(--text-muted);">(fixo)</span></span>
+        <span style="font-family: monospace; font-weight: 700; color: var(--primary); background: rgba(34, 211, 238, 0.15); padding: 0.15rem 0.55rem; border-radius: 4px; font-size: 0.88rem;">admin <span style="font-size: 0.72rem; font-weight: 400; color: var(--text-muted);">(fixo)</span></span>
       </div>
 
       <p id="admin-auth-desc" style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 0.8rem;">
         Insira a senha do administrador (<code>AUTH_TOKEN</code>) para autenticar e gerenciar provedores, modelos, chaves e combos.
       </p>
-      <div id="admin-auth-hint" style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); padding: 0.65rem 0.8rem; border-radius: 6px; margin-bottom: 1.1rem; font-size: 0.78rem; color: var(--text-muted); line-height: 1.45;">
+      <div id="admin-auth-hint" style="background: rgba(34, 211, 238, 0.08); border: 1px solid rgba(34, 211, 238, 0.25); padding: 0.65rem 0.8rem; border-radius: 6px; margin-bottom: 1.1rem; font-size: 0.78rem; color: var(--text-muted); line-height: 1.45;">
         Use a senha definida no primeiro acesso (KV) ou a variável <code>AUTH_TOKEN</code> configurada no Cloudflare Worker.
       </div>
 
@@ -1377,7 +1475,7 @@ dsh --model combo-super-payload
       </div>
 
       <div style="display: flex; justify-content: flex-end; align-items: center; gap: 0.5rem; border-top: 1px solid var(--card-border); padding-top: 0.85rem;">
-        <button type="button" id="admin-auth-logout-btn" class="btn btn-secondary" onclick="logoutAdmin()" style="display: none; color: var(--rose); border-color: rgba(244,63,94,0.3); margin-right: auto;">🚪 Desconectar</button>
+        <button type="button" id="admin-auth-logout-btn" class="btn btn-secondary" onclick="logoutAdmin()" style="display: none; color: var(--rose); border-color: rgba(251, 113, 133,0.3); margin-right: auto;">🚪 Desconectar</button>
         <button type="button" class="btn btn-secondary" onclick="closeAdminAuthModal()">Cancelar</button>
         <button type="button" id="admin-auth-reload-btn" class="btn" style="display: none; background: linear-gradient(135deg, var(--primary), var(--secondary));" onclick="window.location.reload()">🔄 Recarregar Página</button>
         <button type="button" id="admin-auth-submit-btn" class="btn" style="background: linear-gradient(135deg, var(--primary), var(--secondary));" onclick="submitAdminAuthModal()">Entrar / Salvar</button>
@@ -1394,9 +1492,9 @@ dsh --model combo-super-payload
       </div>
 
       <!-- Alerta se não houver chaves para o provedor -->
-      <div id="mpm-key-warning" style="display:none; background:rgba(245, 158, 11, 0.08); border:1px solid rgba(245, 158, 11, 0.25); border-radius:8px; padding:0.55rem 0.85rem; margin-bottom:1rem; font-size:0.78rem; color:var(--amber); justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+      <div id="mpm-key-warning" style="display:none; background:rgba(251, 191, 36, 0.08); border:1px solid rgba(251, 191, 36, 0.25); border-radius:8px; padding:0.55rem 0.85rem; margin-bottom:1rem; font-size:0.78rem; color:var(--amber); justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
         <span>⚠️ Nenhuma chave de API salva para este provedor.</span>
-        <button type="button" class="btn btn-secondary" style="padding:0.2rem 0.6rem; font-size:0.72rem; color:var(--amber); border-color:rgba(245, 158, 11, 0.4);" onclick="openProviderKeysModalFromModels()">🔑 Cadastrar Chave</button>
+        <button type="button" class="btn btn-secondary" style="padding:0.2rem 0.6rem; font-size:0.72rem; color:var(--amber); border-color:rgba(251, 191, 36, 0.4);" onclick="openProviderKeysModalFromModels()">🔑 Cadastrar Chave</button>
       </div>
 
       <!-- Modelos Atualmente Ativos -->
@@ -1426,7 +1524,7 @@ dsh --model combo-super-payload
       </div>
 
       <!-- Descoberta Upstream & Catálogo -->
-      <div style="background: rgba(56, 189, 248, 0.03); border: 1px solid rgba(56, 189, 248, 0.15); border-radius: 10px; padding: 1rem; margin-bottom: 1.25rem;">
+      <div style="background: rgba(34, 211, 238, 0.03); border: 1px solid rgba(34, 211, 238, 0.15); border-radius: 10px; padding: 1rem; margin-bottom: 1.25rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
           <span style="font-weight: 600; font-size: 0.85rem; color: var(--primary);">
             🔍 Buscar Modelos Disponíveis (Upstream & Catálogo)
@@ -1558,7 +1656,7 @@ dsh --model combo-super-payload
         </button>
       </div>
 
-      <div style="background: rgba(56, 189, 248, 0.04); border: 1px solid rgba(56, 189, 248, 0.15); border-radius: 8px; padding: 0.85rem; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1.25rem; line-height: 1.5;">
+      <div style="background: rgba(34, 211, 238, 0.04); border: 1px solid rgba(34, 211, 238, 0.15); border-radius: 8px; padding: 0.85rem; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1.25rem; line-height: 1.5;">
         <div><strong>Base URL (OpenAI API):</strong> <code id="mks-baseurl" style="color: var(--primary); font-family: monospace;"></code></div>
         <div style="margin-top: 0.4rem;"><strong>Modelos / Combos:</strong> Utilize o nome de qualquer combo (ex: <code>baratos</code>, <code>omni-free</code>, <code>omni-code</code>) no campo <code>model</code> do seu cliente.</div>
       </div>
@@ -1599,7 +1697,7 @@ dsh --model combo-super-payload
       </div>
 
       <!-- Documentacao Oficial -->
-      <div style="background: rgba(14, 116, 136, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 1rem; margin-bottom: 1.25rem;">
+      <div style="background: rgba(14, 116, 136, 0.08); border: 1px solid rgba(34, 211, 238, 0.25); border-radius: 10px; padding: 1rem; margin-bottom: 1.25rem;">
         <div style="font-size: 0.9rem; font-weight: 600; color: var(--primary); margin-bottom: 0.65rem;">📚 Documentação Oficial</div>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.55rem;">
           <a href="${DOCS_SITE_URL}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="text-decoration:none; text-align:center; font-size:0.8rem;">🌐 Abrir documentação</a>
@@ -1611,7 +1709,7 @@ dsh --model combo-super-payload
       </div>
 
       <!-- Verificador de Atualizações em Tempo Real -->
-      <div style="background: rgba(56, 189, 248, 0.05); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 10px; padding: 1rem; margin-bottom: 1.25rem;">
+      <div style="background: rgba(34, 211, 238, 0.05); border: 1px solid rgba(34, 211, 238, 0.2); border-radius: 10px; padding: 1rem; margin-bottom: 1.25rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
           <span style="font-size: 0.9rem; font-weight: 600; color: var(--primary);">📡 Verificador de Atualizações do Upstream</span>
           <button type="button" class="btn" onclick="checkForUpstreamUpdates(this)" style="font-size: 0.8rem; padding: 0.35rem 0.75rem;">Verificar Agora</button>
@@ -1622,7 +1720,7 @@ dsh --model combo-super-payload
       </div>
 
       <!-- Documentação e endpoints -->
-      <div style="background: rgba(14, 116, 136, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 1rem; margin-bottom: 1.25rem;">
+      <div style="background: rgba(14, 116, 136, 0.08); border: 1px solid rgba(34, 211, 238, 0.25); border-radius: 10px; padding: 1rem; margin-bottom: 1.25rem;">
         <div style="font-size: 0.9rem; font-weight: 600; color: var(--primary); margin-bottom: 0.5rem;">📚 Documentação Oficial</div>
         <p style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 0.7rem;">
           Guias de instalação, arquitetura, provedores e a referência completa dos endpoints ficam no site oficial de documentação.
@@ -1735,8 +1833,8 @@ git push origin master
           if (el) {
             el.style.display = 'block';
             el.innerHTML = html;
-            el.style.background = isBehind ? 'rgba(245, 158, 11, 0.15)' : (isSuccess ? 'rgba(16, 185, 129, 0.15)' : 'rgba(244, 63, 94, 0.15)');
-            el.style.border = isBehind ? '1px solid rgba(245, 158, 11, 0.4)' : (isSuccess ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid rgba(244, 63, 94, 0.4)');
+            el.style.background = isBehind ? 'rgba(251, 191, 36, 0.15)' : (isSuccess ? 'rgba(16, 185, 129, 0.15)' : 'rgba(251, 113, 133, 0.15)');
+            el.style.border = isBehind ? '1px solid rgba(251, 191, 36, 0.4)' : (isSuccess ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid rgba(251, 113, 133, 0.4)');
             el.style.color = isBehind ? '#fde68a' : (isSuccess ? '#a7f3d0' : '#fecdd3');
           }
         });
@@ -1864,7 +1962,7 @@ git push origin master
       } else {
         btn.innerText = '🔑 Entrar (admin)';
         btn.style.color = 'var(--primary)';
-        btn.style.borderColor = 'rgba(56,189,248,0.28)';
+        btn.style.borderColor = 'rgba(34, 211, 238,0.28)';
         btn.title = 'Clique para entrar como administrador (usuário fixo: admin).';
       }
     }
@@ -1949,8 +2047,8 @@ git push origin master
         if (titleEl) titleEl.innerHTML = '<span>⚠️</span> Configuração Pendente (AUTH_TOKEN)';
         if (descEl) descEl.innerHTML = 'Esta instância ainda não possui <code>AUTH_TOKEN</code> configurado e o namespace KV <code>OMNI_KEYS</code> não está disponível.';
         if (hintEl) {
-          hintEl.style.background = 'rgba(245, 158, 11, 0.1)';
-          hintEl.style.borderColor = 'rgba(245, 158, 11, 0.35)';
+          hintEl.style.background = 'rgba(251, 191, 36, 0.1)';
+          hintEl.style.borderColor = 'rgba(251, 191, 36, 0.35)';
           hintEl.style.color = '#fde68a';
           hintEl.innerHTML = '<strong>Como resolver no Cloudflare Dashboard:</strong><br>1. Abra seu Worker → <strong>Settings → Variables and Secrets</strong>.<br>2. Clique em <strong>+ Add variable</strong>, defina o nome <code>AUTH_TOKEN</code> e o valor da sua senha.<br>3. Clique em <strong>Deploy</strong> e depois recarregue esta página.';
         }
@@ -1964,8 +2062,8 @@ git push origin master
         if (titleEl) titleEl.innerHTML = '<span>🔒</span> Login do Administrador';
         if (descEl) descEl.innerHTML = 'Insira a senha do administrador (<code>AUTH_TOKEN</code>) para autenticar e gerenciar provedores, modelos, chaves e combos.';
         if (hintEl) {
-          hintEl.style.background = 'rgba(56, 189, 248, 0.08)';
-          hintEl.style.borderColor = 'rgba(56, 189, 248, 0.25)';
+          hintEl.style.background = 'rgba(34, 211, 238, 0.08)';
+          hintEl.style.borderColor = 'rgba(34, 211, 238, 0.25)';
           hintEl.style.color = 'var(--text-muted)';
           hintEl.innerHTML = 'Use a senha definida no primeiro acesso (KV) ou a variável <code>AUTH_TOKEN</code> configurada no Cloudflare Worker.';
         }
@@ -2324,7 +2422,7 @@ git push origin master
           badge.innerText = '✅ Senha KV ativa: ' + (data.preview || '****');
           if (info) info.innerText = 'Senha customizada do admin salva no KV. Sobreviverá a qualquer redeploy ou sync do GitHub.';
         } else {
-          badge.style.background = 'rgba(56,189,248,0.15)';
+          badge.style.background = 'rgba(34, 211, 238,0.15)';
           badge.style.color = 'var(--primary)';
           badge.innerText = '🔐 Variável AUTH_TOKEN do Worker';
           if (info) info.innerText = 'Usando o AUTH_TOKEN configurado nas variáveis/secrets do Worker. Salve uma senha acima para gerenciá-la pelo KV.';
@@ -2500,13 +2598,13 @@ git push origin master
         } else {
           if (headerStorageBadge) {
             headerStorageBadge.style.display = 'inline-block';
-            headerStorageBadge.style.background = 'rgba(244, 63, 94, 0.2)';
+            headerStorageBadge.style.background = 'rgba(251, 113, 133, 0.2)';
             headerStorageBadge.style.color = '#fb7185';
             headerStorageBadge.innerHTML = '⚠️ Memória Volátil (Sem KV)';
           }
           if (kvStatusContainer) {
             kvStatusContainer.innerHTML =
-              '<div style="background: rgba(244, 63, 94, 0.12); border: 1px solid rgba(244, 63, 94, 0.4); border-radius: 8px; padding: 0.9rem; margin-top: 0.75rem;">' +
+              '<div style="background: rgba(251, 113, 133, 0.12); border: 1px solid rgba(251, 113, 133, 0.4); border-radius: 8px; padding: 0.9rem; margin-top: 0.75rem;">' +
                 '<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.4rem;">' +
                   '<span style="font-weight: 700; color: #fb7185; font-size: 0.92rem;">⚠️ ALERTA: Armazenamento em Memória Volátil Ativo</span>' +
                   '<button class="btn btn-secondary" onclick="loadAdmin()" style="font-size: 0.75rem; padding: 0.3rem 0.6rem;">🔄 Re-testar KV</button>' +
@@ -2544,7 +2642,7 @@ git push origin master
         box.className = 'provider-box';
         const keyCount = p.keyCount !== undefined ? p.keyCount : (p.keys ? p.keys.length : 0);
         const modelCount = p.models ? p.models.length : 0;
-        const customBadge = p.hasCustomEndpoint ? '<span style="font-size:0.65rem; padding:0.1rem 0.35rem; border-radius:4px; background:rgba(56,189,248,0.2); color:var(--primary); font-weight:600;">custom</span>' : '';
+        const customBadge = p.hasCustomEndpoint ? '<span style="font-size:0.65rem; padding:0.1rem 0.35rem; border-radius:4px; background:rgba(34, 211, 238,0.2); color:var(--primary); font-weight:600;">custom</span>' : '';
         const isLive = p.modelSource === 'upstream';
         const verifiedShort = p.modelsVerifiedAt ? String(p.modelsVerifiedAt).replace('T', ' ').slice(0, 19) : '';
         const verifiedTitle = p.modelsVerifiedAt ? ('Verificado em ' + p.modelsVerifiedAt) : (p.modelsFetchError || 'Catálogo local de fallback');
@@ -2576,7 +2674,7 @@ git push origin master
               : '<button class="btn btn-secondary" style="padding:0.25rem 0.55rem; font-size:0.72rem;" onclick="openProviderKeysModal(&apos;' + escapeHtml(p.id) + '&apos;)">🔑 Chaves (' + keyCount + ')</button>') +
             (canDiscoverLive ? '<button class="btn btn-secondary" style="padding:0.25rem 0.55rem; font-size:0.72rem; border-color:rgba(16,185,129,0.35); color:var(--emerald);" onclick="refreshSingleProviderLive(&apos;' + escapeHtml(p.id) + '&apos;, this)">🔍 Buscar modelos reais (/models)</button>' : '') +
             '<button class="btn btn-secondary" style="padding:0.25rem 0.55rem; font-size:0.72rem;" onclick="openProviderModelsModal(&apos;' + escapeHtml(p.id) + '&apos;)">🤖 Modelos (' + modelCount + ')</button>' +
-            (!p.isBuiltIn ? '<button class="btn btn-secondary" style="padding:0.25rem 0.55rem; font-size:0.72rem; background:rgba(244,63,94,0.15); color:var(--rose);" onclick="deleteCustomProvider(&apos;' + escapeHtml(p.id) + '&apos;)">Excluir</button>' : '') +
+            (!p.isBuiltIn ? '<button class="btn btn-secondary" style="padding:0.25rem 0.55rem; font-size:0.72rem; background:rgba(251, 113, 133,0.15); color:var(--rose);" onclick="deleteCustomProvider(&apos;' + escapeHtml(p.id) + '&apos;)">Excluir</button>' : '') +
           '</div>';
         grid.appendChild(box);
       });
@@ -2646,7 +2744,7 @@ git push origin master
       const box = document.getElementById('mpk-status-box');
       if (providerId === 'antigravity') {
         box.innerHTML = '<strong>Provedor:</strong> ' + escapeHtml(provName) + '<br>' +
-          '<div style="background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3); border-radius:6px; padding:0.6rem; margin-top:0.4rem; font-size:0.8rem; color:#cbd5e1;">' +
+          '<div style="background:rgba(34, 211, 238,0.1); border:1px solid rgba(34, 211, 238,0.3); border-radius:6px; padding:0.6rem; margin-top:0.4rem; font-size:0.8rem; color:#cbd5e1;">' +
             'ℹ️ O <strong>Antigravity CLI</strong> conecta diretamente com sua conta Google através de OAuth. Ele <strong>não necessita</strong> de chaves de API manuais inseridas aqui.<br>' +
             '<button type="button" class="btn" style="margin-top:0.5rem; font-size:0.8rem; padding:0.35rem 0.75rem;" onclick="closeProviderKeysModal(); showTab(&apos;antigravity&apos;);">🔐 Conectar Conta Google (Antigravity OAuth) ↗</button>' +
           '</div>';
@@ -3601,13 +3699,13 @@ git push origin master
             '<div>' +
               '<div style="font-weight:600; font-size:0.85rem; display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">' +
                 '<span>' + escapeHtml(k.name) + '</span>' +
-                '<span style="font-family:monospace; color:var(--primary); font-size:0.8rem; background:rgba(56,189,248,0.1); padding:0.15rem 0.45rem; border-radius:4px; cursor:pointer;" title="Clique para copiar" onclick="navigator.clipboard.writeText(&apos;' + escapeHtml(k.key || k.id) + '&apos;); showToast(&apos;Chave copiada!&apos;, &apos;success&apos;);">' + escapeHtml(k.key || k.id) + ' 📋</span>' +
+                '<span style="font-family:monospace; color:var(--primary); font-size:0.8rem; background:rgba(34, 211, 238,0.1); padding:0.15rem 0.45rem; border-radius:4px; cursor:pointer;" title="Clique para copiar" onclick="navigator.clipboard.writeText(&apos;' + escapeHtml(k.key || k.id) + '&apos;); showToast(&apos;Chave copiada!&apos;, &apos;success&apos;);">' + escapeHtml(k.key || k.id) + ' 📋</span>' +
               '</div>' +
               '<div style="font-size:0.75rem; color:var(--text-muted); margin-top:0.2rem;">Requisições: <strong>' + (k.totalRequests || k.requestsCount || 0) + '</strong> · Criada em: ' + escapeHtml(k.createdAt ? k.createdAt.substring(0, 10) : '') + '</div>' +
             '</div>' +
             '<div style="display:flex; gap:0.4rem;">' +
               '<button type="button" class="btn btn-secondary" style="padding:0.3rem 0.65rem; font-size:0.75rem;" onclick="navigator.clipboard.writeText(&apos;' + escapeHtml(k.key || k.id) + '&apos;); showToast(&apos;Chave copiada com sucesso!&apos;, &apos;success&apos;);">📋 Copiar</button>' +
-              '<button type="button" class="btn btn-secondary" style="padding:0.3rem 0.6rem; font-size:0.75rem; background:rgba(244,63,94,0.15); color:var(--rose);" onclick="deleteVirtualKey(&apos;' + escapeHtml(k.id) + '&apos;)">Revogar</button>' +
+              '<button type="button" class="btn btn-secondary" style="padding:0.3rem 0.6rem; font-size:0.75rem; background:rgba(251, 113, 133,0.15); color:var(--rose);" onclick="deleteVirtualKey(&apos;' + escapeHtml(k.id) + '&apos;)">Revogar</button>' +
             '</div>';
           list.appendChild(item);
         });
@@ -3756,8 +3854,8 @@ git push origin master
               '<div style="font-size:0.78rem; color:var(--text-muted); font-family:monospace;">Projeto: ' + proj + ' · Token: ' + tokenPrev + modelsMeta + '</div>' +
             '</div>' +
             '<div style="display:flex; gap:0.45rem; flex-wrap:wrap;">' +
-              '<button type="button" class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.78rem; border-color:rgba(56,189,248,0.45); color:var(--primary);" data-agy-id="' + safeId + '" onclick="discoverAntigravityAccountModels(this)">🔄 Modelos</button>' +
-              '<button type="button" class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.78rem; border-color:rgba(239,68,68,0.45); color:#fca5a5;" data-agy-id="' + safeId + '" data-agy-index="' + safeIdx + '" data-agy-label="' + escapeHtml(rawLabel) + '" onclick="deleteAntigravityAccount(this)">🗑️ Excluir</button>' +
+              '<button type="button" class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.78rem; border-color:rgba(34, 211, 238,0.45); color:var(--primary);" data-agy-id="' + safeId + '" onclick="discoverAntigravityAccountModels(this)">🔄 Modelos</button>' +
+              '<button type="button" class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.78rem; border-color:rgba(251, 113, 133,0.45); color:#fecdd3;" data-agy-id="' + safeId + '" data-agy-index="' + safeIdx + '" data-agy-label="' + escapeHtml(rawLabel) + '" onclick="deleteAntigravityAccount(this)">🗑️ Excluir</button>' +
             '</div>' +
           '</div>' +
           '<div id="agy-acc-models-' + safeId + '" style="display:' + (cachedTags ? 'flex' : 'none') + '; flex-wrap:wrap; gap:0.35rem;">' + cachedTags + '</div>' +
@@ -3870,9 +3968,9 @@ git push origin master
             (data.hasTokens ? ' · <strong style="color:var(--emerald);">Tokens Ativos no KV (' + accCount + ' conta' + (accCount === 1 ? '' : 's') + ')</strong>' : ' · <span style="color:var(--amber);">Aguardando Autorização</span>');
         } else {
           badge.innerText = 'Credenciais Pendentes';
-          badge.style.background = 'rgba(245,158,11,0.15)';
+          badge.style.background = 'rgba(251, 191, 36,0.15)';
           badge.style.color = 'var(--amber)';
-          badge.style.borderColor = 'rgba(245,158,11,0.3)';
+          badge.style.borderColor = 'rgba(251, 191, 36,0.3)';
           detail.innerHTML = 'Client ID não configurado no código.';
         }
       } catch (e) {
@@ -3923,10 +4021,10 @@ git push origin master
             '<div>' +
               '<div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap;">' +
                 '<span style="font-size:1.1rem; font-weight:700; color:#fff;">' + escapeHtml(c.name || c.id) + '</span>' +
-                '<span class="badge-edge" style="font-family:monospace; background:rgba(56,189,248,0.15); color:var(--primary); cursor:pointer;" title="Clique para copiar" data-copy="' + escapeHtml(c.id) + '" onclick="navigator.clipboard.writeText(this.dataset.copy); showToast(&apos;Copiado: &apos; + this.dataset.copy, &apos;success&apos;);">' +
+                '<span class="badge-edge" style="font-family:monospace; background:rgba(34, 211, 238,0.15); color:var(--primary); cursor:pointer;" title="Clique para copiar" data-copy="' + escapeHtml(c.id) + '" onclick="navigator.clipboard.writeText(this.dataset.copy); showToast(&apos;Copiado: &apos; + this.dataset.copy, &apos;success&apos;);">' +
                   'model: ' + escapeHtml(c.id) + ' 📋' +
                 '</span>' +
-                '<span class="badge-edge" style="background:rgba(129,140,248,0.15); color:var(--accent); border-color:rgba(129,140,248,0.3);">' +
+                '<span class="badge-edge" style="background:rgba(16, 185, 129,0.15); color:var(--accent); border-color:rgba(16, 185, 129,0.3);">' +
                   escapeHtml(stratLabel) +
                 '</span>' +
               '</div>' +
@@ -3937,7 +4035,7 @@ git push origin master
               '<button class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.78rem;" data-combo-id="' + escapeHtml(c.id) + '" onclick="testComboCascade(this.dataset.comboId)">🌊 Testar Cascata</button>' +
               '<button class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.78rem;" data-combo-id="' + escapeHtml(c.id) + '" onclick="openQuickAddModelModal(this.dataset.comboId)">+ Modelo</button>' +
               '<button class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.78rem;" data-combo-id="' + escapeHtml(c.id) + '" onclick="openEditComboModal(this.dataset.comboId)">✏️ Editar</button>' +
-              '<button class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.78rem; background:rgba(244,63,94,0.15); color:var(--rose);" data-combo-id="' + escapeHtml(c.id) + '" onclick="deleteCombo(this.dataset.comboId)">🗑️</button>' +
+              '<button class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.78rem; background:rgba(251, 113, 133,0.15); color:var(--rose);" data-combo-id="' + escapeHtml(c.id) + '" onclick="deleteCombo(this.dataset.comboId)">🗑️</button>' +
             '</div>' +
           '</div>' +
 
@@ -4171,7 +4269,7 @@ git push origin master
         const badge = document.getElementById('test-badge-' + comboId + '-' + idx);
         if (badge) {
           badge.className = 'badge-latency';
-          badge.style.background = 'rgba(56,189,248,0.15)';
+          badge.style.background = 'rgba(34, 211, 238,0.15)';
           badge.style.color = 'var(--primary)';
           badge.innerText = 'Testando...';
         }
