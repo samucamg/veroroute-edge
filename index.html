@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-vero-theme="orbita">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>VeroRoute Edge — AI Gateway Multi-Provider em Cloudflare Workers | Simulador Interativo</title>
+  <meta name="description" content="Gateway de IA Serverless na Edge (Cloudflare Workers) com roteamento Cascade Multi-Provider (17+ provedores), Circuit Breaker, Compressão de Contexto, RAG Dispatcher, Key Pool e compatibilidade OpenAI, Anthropic e MCP.">
+  <style>
+    :root,
+    html[data-vero-theme="orbita"] {
+      --bg: #060912;
+      --surface: rgba(12, 18, 30, 0.78);
+      --surface-strong: rgba(10, 15, 26, 0.94);
+      --card: rgba(15, 23, 42, 0.65);
+      --line: rgba(148, 163, 184, 0.16);
+      --line-glow: rgba(0, 229, 255, 0.34);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #00e5ff;
+      --accent-2: #8b5cf6;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #f87171;
+      --glow-1: rgba(0, 229, 255, 0.14);
+      --glow-2: rgba(139, 92, 246, 0.14);
+    }
+    html[data-vero-theme="esmeralda"] {
+      --bg: #070b0e;
+      --surface: rgba(10, 20, 18, 0.8);
+      --surface-strong: rgba(8, 16, 14, 0.95);
+      --card: rgba(12, 26, 22, 0.68);
+      --line-glow: rgba(16, 185, 129, 0.36);
+      --accent: #10b981;
+      --accent-2: #34d399;
+      --glow-1: rgba(16, 185, 129, 0.15);
+      --glow-2: rgba(52, 211, 153, 0.11);
+    }
+    html[data-vero-theme="carmesim"] {
+      --bg: #060506;
+      --surface: rgba(20, 11, 16, 0.8);
+      --surface-strong: rgba(15, 8, 12, 0.95);
+      --card: rgba(24, 13, 18, 0.68);
+      --line-glow: rgba(225, 29, 72, 0.38);
+      --accent: #e11d48;
+      --accent-2: #f59e0b;
+      --glow-1: rgba(225, 29, 72, 0.16);
+      --glow-2: rgba(245, 158, 11, 0.11);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 15% 10%, var(--glow-1), transparent 44%),
+        radial-gradient(circle at 85% 20%, var(--glow-2), transparent 46%),
+        radial-gradient(circle at 50% 85%, var(--glow-1), transparent 50%);
+      z-index: -1;
+    }
+    a { color: inherit; text-decoration: none; }
+    code, pre, .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 22px; }
+
+    /* Top Strip */
+    .top-strip {
+      border-bottom: 1px solid var(--line);
+      background: rgba(6, 9, 18, 0.85);
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding: 7px 16px;
+      text-align: center;
+    }
+    .top-strip strong { color: var(--accent); font-weight: 600; }
+
+    /* Navbar */
+    .navbar {
+      position: sticky;
+      top: 12px;
+      z-index: 60;
+      max-width: 1180px;
+      margin: 14px auto 0;
+      padding: 10px 18px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.12rem; letter-spacing: -0.02em; }
+    .brand-icon {
+      width: 32px; height: 32px; border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center; color: #060912; font-weight: 900; font-size: 0.95rem;
+      box-shadow: 0 0 18px var(--glow-1);
+    }
+    .brand-pill {
+      font-size: 0.7rem; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--line-glow); color: var(--accent); background: rgba(0, 229, 255, 0.08);
+    }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 0.88rem; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .nav-actions { display: flex; align-items: center; gap: 10px; }
+
+    .theme-orbs {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 9px; border-radius: 999px;
+      background: rgba(6, 9, 18, 0.72); border: 1px solid var(--line);
+    }
+    .orb {
+      width: 15px; height: 15px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0;
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+    }
+    .orb[data-theme="orbita"] { background: linear-gradient(135deg, #00e5ff, #8b5cf6); }
+    .orb[data-theme="esmeralda"] { background: linear-gradient(135deg, #10b981, #34d399); }
+    .orb[data-theme="carmesim"] { background: linear-gradient(135deg, #e11d48, #f59e0b); }
+    .orb.active { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 12px var(--accent); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 18px; border-radius: 10px; font-weight: 700; font-size: 0.9rem;
+      border: 1px solid var(--line); background: rgba(15, 23, 42, 0.75); color: var(--text);
+      cursor: pointer; transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--line-glow); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #060912; border: none;
+      box-shadow: 0 8px 26px var(--glow-1);
+    }
+    .btn-primary:hover { box-shadow: 0 12px 32px var(--glow-1); }
+    .btn-sm { padding: 7px 13px; font-size: 0.82rem; border-radius: 8px; }
+
+    /* Hero */
+    .hero { padding: 60px 0 40px; text-align: center; }
+    .pill-badge {
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.8); border: 1px solid var(--line-glow);
+      font-size: 0.78rem; color: var(--text); margin-bottom: 20px;
+    }
+    .dot-live {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--ok);
+      box-shadow: 0 0 10px var(--ok); animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.55; transform: scale(1.25); } }
+    h1 {
+      font-size: clamp(2.1rem, 4.8vw, 3.5rem); line-height: 1.1; letter-spacing: -0.03em;
+      margin: 0 auto 18px; max-width: 920px; font-weight: 900;
+    }
+    .grad {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero-sub {
+      max-width: 760px; margin: 0 auto 28px; color: var(--muted); font-size: 1.06rem;
+    }
+    .hero-ctas { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin-bottom: 34px; }
+
+    .hero-media {
+      position: relative; border-radius: 18px; overflow: hidden;
+      border: 1px solid var(--line-glow);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.7), 0 0 50px var(--glow-1);
+      cursor: zoom-in;
+    }
+    .hero-media img { display: block; width: 100%; height: auto; }
+    .hero-media-cap {
+      position: absolute; bottom: 14px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      padding: 10px 14px; border-radius: 12px;
+      background: rgba(6, 9, 18, 0.84); backdrop-filter: blur(12px); border: 1px solid var(--line);
+      font-size: 0.8rem;
+    }
+
+    /* Sections */
+    section { padding: 54px 0; }
+    .sec-head { text-align: center; margin-bottom: 30px; }
+    .sec-eyebrow {
+      font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 8px; display: block;
+    }
+    .sec-head h2 { font-size: clamp(1.6rem, 3.2vw, 2.3rem); margin: 0 0 10px; letter-spacing: -0.02em; }
+    .sec-head p { color: var(--muted); max-width: 680px; margin: 0 auto; }
+
+    /* Interactive Simulator Box */
+    .sim-shell {
+      background: var(--surface); border: 1px solid var(--line-glow); border-radius: 20px;
+      overflow: hidden; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 40px var(--glow-1);
+      backdrop-filter: blur(18px);
+    }
+    .sim-header {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      padding: 14px 20px; background: rgba(6, 9, 18, 0.85); border-bottom: 1px solid var(--line);
+    }
+    .mac-dots { display: flex; gap: 7px; align-items: center; }
+    .mac-dots span { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .sim-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sim-tab {
+      padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line);
+      background: rgba(15, 23, 42, 0.55); color: var(--muted); font-size: 0.84rem; font-weight: 700;
+      cursor: pointer; transition: all 0.18s ease;
+    }
+    .sim-tab:hover { color: var(--text); border-color: var(--line-glow); }
+    .sim-tab.active {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.18), rgba(139, 92, 246, 0.18));
+      border-color: var(--accent); color: var(--text);
+    }
+    .sim-body { padding: 26px; }
+    .sim-pane { display: none; }
+    .sim-pane.active { display: block; animation: fadeIn 0.22s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .sim-grid-2 { display: grid; grid-template-columns: 1.08fr 1.22fr; gap: 22px; align-items: start; }
+    .pill-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .opt-btn {
+      padding: 8px 13px; border-radius: 9px; border: 1px solid var(--line);
+      background: rgba(6, 9, 18, 0.72); color: var(--muted); font-size: 0.82rem; font-weight: 700; cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .opt-btn:hover { color: var(--text); border-color: var(--line-glow); }
+    .opt-btn.active { border-color: var(--accent); color: var(--text); background: rgba(0, 229, 255, 0.13); }
+
+    /* Provider Cards inside Simulator */
+    .prov-list { display: flex; flex-direction: column; gap: 10px; }
+    .prov-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+      background: rgba(6, 9, 18, 0.68); transition: all 0.18s ease;
+    }
+    .prov-item.is-open { border-color: rgba(248, 113, 113, 0.55); background: rgba(127, 29, 29, 0.18); }
+    .prov-item.is-selected { border-color: var(--ok); box-shadow: 0 0 18px rgba(16, 185, 129, 0.2); }
+    .cb-pill {
+      font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; font-weight: 800;
+      border: 1px solid transparent;
+    }
+    .cb-closed { background: rgba(16, 185, 129, 0.14); color: #34d399; border-color: rgba(16, 185, 129, 0.35); }
+    .cb-open { background: rgba(248, 113, 113, 0.16); color: #fca5a5; border-color: rgba(248, 113, 113, 0.45); }
+    .cb-half { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border-color: rgba(245, 158, 11, 0.45); }
+
+    .terminal-box {
+      background: #04070e; border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+      font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.8rem; min-height: 295px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+    }
+    .term-lines { display: flex; flex-direction: column; gap: 6px; color: #cbd5e1; overflow-x: auto; }
+    .term-ok { color: #34d399; }
+    .term-warn { color: #fbbf24; }
+    .term-err { color: #f87171; }
+    .term-cmd { color: var(--accent); font-weight: 700; }
+
+    .tele-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
+    .tele-card { background: rgba(6, 9, 18, 0.72); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+    .tele-card small { display: block; color: var(--muted); font-size: 0.72rem; }
+    .tele-card strong { font-size: 0.94rem; color: var(--accent); }
+
+    /* Compression & RAG */
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 13px 16px; border-radius: 12px; border: 1px solid var(--line-glow);
+      background: rgba(6, 9, 18, 0.72); margin-bottom: 16px;
+    }
+    .switch-btn {
+      padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 0.78rem; cursor: pointer;
+      border: 1px solid rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.16); color: #34d399;
+    }
+    .switch-btn.off { border-color: var(--line); background: rgba(148, 163, 184, 0.12); color: var(--muted); }
+    .json-pre {
+      margin: 0; padding: 14px; border-radius: 12px; background: #04070e; border: 1px solid var(--line);
+      color: #e2e8f0; font-size: 0.78rem; line-height: 1.5; overflow-x: auto; max-height: 280px;
+    }
+
+    /* Galleries & SVG Cards */
+    .cards-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 22px; }
+    .cards-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
+    .glass-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .glass-card:hover { transform: translateY(-2px); border-color: var(--line-glow); box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45); }
+    .shot-card { cursor: zoom-in; }
+    .shot-card img { width: 100%; display: block; border-bottom: 1px solid var(--line); background: #060912; }
+    .shot-cap { padding: 14px 16px; font-size: 0.88rem; }
+    .shot-cap small { display: block; color: var(--muted); margin-top: 4px; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 13px 16px; text-align: left; border-bottom: 1px solid var(--line); }
+    th { background: rgba(6, 9, 18, 0.75); color: var(--accent); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+    tr:last-child td { border-bottom: none; }
+
+    .offer-box {
+      display: grid; grid-template-columns: 1.35fr 1fr; gap: 24px; align-items: center;
+      padding: 28px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line-glow);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), 0 0 40px var(--glow-1);
+    }
+
+    /* Lightbox */
+    #lightbox {
+      position: fixed; inset: 0; background: rgba(3, 6, 14, 0.92); backdrop-filter: blur(8px);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; z-index: 200;
+    }
+    #lightbox.open { display: flex; }
+    #lightbox img { max-width: min(94vw, 1140px); max-height: 82vh; border-radius: 12px; border: 1px solid var(--line-glow); background: #060912; }
+    #lightbox-caption { margin-top: 12px; color: var(--muted); font-size: 0.92rem; text-align: center; }
+    #lightbox-close {
+      position: fixed; top: 18px; right: 22px; width: 40px; height: 40px; border-radius: 50%;
+      border: 1px solid var(--line); background: var(--surface-strong); color: var(--text);
+      font-size: 1.3rem; cursor: pointer;
+    }
+
+    footer {
+      border-top: 1px solid var(--line); padding: 30px 0 44px; color: var(--muted); font-size: 0.84rem;
+      text-align: center;
+    }
+
+    @media (max-width: 900px) {
+      .nav-links { display: none; }
+      .sim-grid-2, .offer-box { grid-template-columns: 1fr; }
+      .tele-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-strip">
+    Gateway Oficial: <strong><a href="https://veroroute.24hs.eu.org/" target="_blank" rel="noopener">veroroute.24hs.eu.org</a></strong> · Cloudflare Workers V8 Isolates (300+ PoPs) · OpenAI + Anthropic + MCP + RAG
+  </div>
+
+  <header class="navbar">
+    <a href="#" class="brand">
+      <span class="brand-icon">VR</span>
+      <span>VeroRoute Edge</span>
+      <span class="brand-pill mono">v1.0.0 Edge</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#simulador">Simulador</a>
+      <a href="#diagramas">Arquitetura SVG</a>
+      <a href="#galeria">Galeria</a>
+      <a href="#endpoints">Endpoints</a>
+    </nav>
+    <div class="nav-actions">
+      <div class="theme-orbs" aria-label="Escolher tema visual">
+        <button type="button" class="orb active" data-theme="orbita" title="Tema Órbita (Ciano/Violeta)" aria-label="Tema Órbita"></button>
+        <button type="button" class="orb" data-theme="esmeralda" title="Tema Esmeralda" aria-label="Tema Esmeralda"></button>
+        <button type="button" class="orb" data-theme="carmesim" title="Tema Carmesim" aria-label="Tema Carmesim"></button>
+      </div>
+      <a href="https://github.com/samucamg/veroroute-edge" class="btn btn-sm" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://veroroute.24hs.eu.org/" class="btn btn-primary btn-sm" target="_blank" rel="noopener">Gateway Oficial →</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="pill-badge mono">
+        <span class="dot-live"></span>
+        <span>17+ Provedores · Cascade Failover · Circuit Breaker · Context Compression · MCP</span>
+      </div>
+      <h1>Gateway de IA <span class="grad">Multi-Provider</span> na Edge da Cloudflare.</h1>
+      <p class="hero-sub">
+        Roteie requisições OpenAI, Anthropic e MCP em ~15ms pelos 300+ datacenters da Cloudflare com Cascade Failover, Circuit Breakers automáticos, compressão de contexto, Key Pool e busca RAG integrada.
+      </p>
+      <div class="hero-ctas">
+        <a href="https://veroroute.24hs.eu.org/" class="btn btn-primary" target="_blank" rel="noopener">🌐 Acessar Gateway Oficial →</a>
+        <a href="#simulador" class="btn">▶ Testar Simulador Interativo ↓</a>
+        <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/samucamg/veroroute-edge" class="btn" target="_blank" rel="noopener">⚡ Deploy 1-Clique Cloudflare</a>
+      </div>
+
+      <div class="hero-media" onclick="openLightbox('assets/brand/banner-hero.webp', 'VeroRoute Edge — Gateway de IA Serverless na Cloudflare com Roteamento Multi-Provider e RAG')">
+        <img src="assets/brand/banner-hero.webp" alt="VeroRoute Edge Banner Hero">
+        <div class="hero-media-cap">
+          <span class="mono" style="color:var(--accent)">● Fail-Closed Auth · Virtual Keys · Edge Cache &lt;200ms</span>
+          <span style="color:var(--muted)">Clique para ampliar · Cloudflare Workers + KV + Workers AI</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="simulador">
+      <div class="sec-head">
+        <span class="sec-eyebrow mono">Simulador Interativo 100% Clicável</span>
+        <h2>Teste Roteamento, Circuit Breaker, Compressão e MCP</h2>
+        <p>Interaja em tempo real com os mecanismos internos do VeroRoute Edge sem precisar configurar tokens.</p>
+      </div>
+
+      <div class="sim-shell">
+        <div class="sim-header">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div class="mac-dots">
+              <span style="background:#ff5f57"></span>
+              <span style="background:#febc2e"></span>
+              <span style="background:#28c840"></span>
+            </div>
+            <span class="mono" style="font-size:0.8rem;color:var(--muted)">veroroute-edge-sim — clique para testar</span>
+          </div>
+          <div class="sim-tabs" role="tablist">
+            <button type="button" class="sim-tab active" data-sim="routing">⚡ Cascade &amp; Circuit Breaker</button>
+            <button type="button" class="sim-tab" data-sim="compress">🗜️ Compressão &amp; RAG</button>
+            <button type="button" class="sim-tab" data-sim="bridge">🔌 Modality Bridge &amp; MCP</button>
+          </div>
+        </div>
+
+        <div class="sim-body">
+          <!-- TAB 1: MULTI-PROVIDER & CIRCUIT BREAKER -->
+          <div class="sim-pane active" id="pane-routing">
+            <div class="sim-grid-2">
+              <div>
+                <div style="font-size:0.84rem;color:var(--muted);margin-bottom:8px;">1. Escolha a estratégia de roteamento:</div>
+                <div class="pill-row" id="strategy-bar">
+                  <button type="button" class="opt-btn active" data-strat="priority">priority</button>
+                  <button type="button" class="opt-btn" data-strat="lowest-latency">lowest-latency</button>
+                  <button type="button" class="opt-btn" data-strat="cheapest">cheapest</button>
+                  <button type="button" class="opt-btn" data-strat="load-balance">load-balance</button>
+                </div>
+
+                <div style="font-size:0.84rem;color:var(--muted);margin-bottom:8px;">2. Simule falha/timeout (5x) ou restaure provedores:</div>
+                <div class="prov-list" id="prov-list"></div>
+
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+                  <button type="button" class="btn btn-primary" id="btn-dispatch-req">▶ Disparar Requisição POST /v1/chat/completions</button>
+                  <button type="button" class="btn btn-sm" id="btn-reset-cb">↺ Restaurar Todos</button>
+                </div>
+              </div>
+
+              <div>
+                <div class="terminal-box">
+                  <div class="term-lines" id="route-log">
+                    <div class="term-cmd">$ curl -X POST https://veroroute.24hs.eu.org/v1/chat/completions</div>
+                    <div># Selecione uma estratégia, derrube provedores ao lado e dispare uma requisição.</div>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;font-size:0.74rem;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;">
+                    <span>Timeout por candidato: 45s (AbortSignal)</span>
+                    <span id="route-summary" class="mono" style="color:var(--accent)">Pronto</span>
+                  </div>
+                </div>
+
+                <div class="tele-grid">
+                  <div class="tele-card"><small>X-Vero-Provider</small><strong id="hdr-prov">gemini</strong></div>
+                  <div class="tele-card"><small>X-Vero-Latency</small><strong id="hdr-lat">118 ms</strong></div>
+                  <div class="tele-card"><small>Cascade Hops</small><strong id="hdr-hops">1 hop</strong></div>
+                  <div class="tele-card"><small>Circuit State</small><strong id="hdr-cb">CLOSED</strong></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: CONTEXT COMPRESSION & RAG -->
+          <div class="sim-pane" id="pane-compress">
+            <div class="sim-grid-2">
+              <div>
+                <div class="toggle-row">
+                  <div>
+                    <strong style="display:block;font-size:0.95rem;">ENABLE_CONTEXT_COMPRESSION</strong>
+                    <small style="color:var(--muted)">Deduplica histórico, poda ruído e compacta JSON antes do upstream</small>
+                  </div>
+                  <button type="button" class="switch-btn" id="btn-comp-toggle">ATIVADO (ON)</button>
+                </div>
+
+                <div style="font-size:0.84rem;color:var(--muted);margin-bottom:8px;">Motor RAG Dispatcher (<code class="mono">/v1/search</code> · <code class="mono">/v1/web/fetch</code>):</div>
+                <div class="pill-row" id="rag-bar">
+                  <button type="button" class="opt-btn active" data-rag="SearXNG">SearXNG</button>
+                  <button type="button" class="opt-btn" data-rag="Jina Reader">Jina Reader</button>
+                  <button type="button" class="opt-btn" data-rag="Brave">Brave Search</button>
+                  <button type="button" class="opt-btn" data-rag="DuckDuckGo">DuckDuckGo</button>
+                </div>
+
+                <div class="tele-grid" style="grid-template-columns: repeat(2, 1fr);">
+                  <div class="tele-card"><small>Tokens Entrada (Raw)</small><strong id="rag-raw">18.400</strong></div>
+                  <div class="tele-card"><small>Tokens Enviados</small><strong id="rag-sent" style="color:var(--ok)">8.832 (-52%)</strong></div>
+                  <div class="tele-card"><small>Motor RAG Ativo</small><strong id="rag-engine">SearXNG</strong></div>
+                  <div class="tele-card"><small>Economia Estimada</small><strong id="rag-save" style="color:var(--ok)">$0.014 / req</strong></div>
+                </div>
+
+                <div style="margin-top:16px;">
+                  <button type="button" class="btn btn-primary" id="btn-run-rag">▶ Executar Busca RAG + Compressão</button>
+                </div>
+              </div>
+
+              <div>
+                <div style="font-size:0.78rem;color:var(--muted);margin-bottom:8px;" class="mono">PREVIEW PAYLOAD JSON ENVIADO AO MODELO:</div>
+                <pre class="json-pre" id="rag-json"></pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: MODALITY BRIDGE & MCP -->
+          <div class="sim-pane" id="pane-bridge">
+            <div class="pill-row" id="ep-bar">
+              <button type="button" class="opt-btn active" data-ep="openai">/v1/chat/completions (OpenAI)</button>
+              <button type="button" class="opt-btn" data-ep="anthropic">/v1/messages (Anthropic)</button>
+              <button type="button" class="opt-btn" data-ep="mcp">/mcp (Model Context Protocol)</button>
+            </div>
+            <div class="sim-grid-2">
+              <div>
+                <div style="font-size:0.78rem;color:var(--muted);margin-bottom:8px;" class="mono">REQUISIÇÃO DO CLIENTE:</div>
+                <pre class="json-pre" id="ep-req"></pre>
+              </div>
+              <div>
+                <div style="font-size:0.78rem;color:var(--muted);margin-bottom:8px;" class="mono">TRADUÇÃO &amp; RESPOSTA DA EDGE:</div>
+                <pre class="json-pre" id="ep-res"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="diagramas">
+      <div class="sec-head">
+        <span class="sec-eyebrow mono">Diagramas Animados de Arquitetura</span>
+        <h2>Fluxos Reais em Loop Contínuo (SVG)</h2>
+        <p>Clique em qualquer diagrama para inspecionar em tela cheia no Lightbox.</p>
+      </div>
+      <div class="cards-2">
+        <article class="glass-card shot-card" onclick="openLightbox('assets/sims/multi-provider.svg', 'Roteamento Multi-Provider: OpenAI + Anthropic + MCP para 17+ Provedores e Workers AI')">
+          <img src="assets/sims/multi-provider.svg" alt="Diagrama Multi-Provider VeroRoute Edge">
+          <div class="shot-cap">
+            <strong>🔀 Multi-Provider &amp; Protocol Translation</strong>
+            <small>Endpoints /v1/chat/completions, /v1/messages e /mcp roteados no Cloudflare Worker.</small>
+          </div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/sims/cascade-failover.svg', 'Cascade Router &amp; Circuit Breaker: 5 falhas abrem o circuito por 5 minutos')">
+          <img src="assets/sims/cascade-failover.svg" alt="Diagrama Cascade Failover e Circuit Breaker">
+          <div class="shot-cap">
+            <strong>🛡️ Cascade Failover &amp; Circuit Breaker</strong>
+            <small>Estratégias priority, lowest-latency, cheapest e load-balance com desvio em ms.</small>
+          </div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/sims/context-compression.svg', 'Pipeline de Compressão de Contexto reduzindo tokens antes do upstream')">
+          <img src="assets/sims/context-compression.svg" alt="Diagrama Compressão de Contexto">
+          <div class="shot-cap">
+            <strong>🗜️ Context Compression Pipeline</strong>
+            <small>Deduplicação semântica e podagem de ruído reduzindo latência e custo por token.</small>
+          </div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/sims/key-pool-rag.svg', 'Key Pool, Quota Share &amp; RAG Dispatcher (Jina Reader, Brave, SearXNG, DuckDuckGo)')">
+          <img src="assets/sims/key-pool-rag.svg" alt="Diagrama Key Pool e RAG Dispatcher">
+          <div class="shot-cap">
+            <strong>🔑 Key Pool, Quota Share &amp; RAG Hub</strong>
+            <small>Chaves virtuais com orçamento USD + busca web via Jina, Brave, SearXNG e DuckDuckGo.</small>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="galeria">
+      <div class="sec-head">
+        <span class="sec-eyebrow mono">Galeria Visual &amp; Identidade</span>
+        <h2>Artes Oficiais do Ecossistema VeroRoute Edge</h2>
+        <p>Clique em qualquer imagem para ampliar no modal Lightbox (fecha com Esc, × ou clique fora).</p>
+      </div>
+      <div class="cards-3">
+        <article class="glass-card shot-card" onclick="openLightbox('assets/brand/cascade-failover.webp', 'Cascade Failover &amp; Circuit Breakers na Edge')">
+          <img src="assets/brand/cascade-failover.webp" alt="Cascade Failover VeroRoute Edge">
+          <div class="shot-cap"><strong>Cascade Failover</strong><small>Troca automática em 429/5xx sem perda de requisição.</small></div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('assets/brand/context-rag.webp', 'Compressão de Contexto &amp; Busca RAG Integrada')">
+          <img src="assets/brand/context-rag.webp" alt="Context Compression &amp; RAG">
+          <div class="shot-cap"><strong>Context Compression &amp; RAG</strong><small>SearXNG, Jina Reader, Brave e DuckDuckGo na Edge.</small></div>
+        </article>
+        <article class="glass-card shot-card" onclick="openLightbox('docs/images/logo-veroroute-edge-banner.png', 'Banner Oficial VeroRoute Edge')">
+          <img src="docs/images/logo-veroroute-edge-banner.png" alt="Logo Banner VeroRoute Edge">
+          <div class="shot-cap"><strong>Identidade VeroRoute Edge</strong><small>Gateway AI Serverless · Licença MIT.</small></div>
+        </article>
+      </div>
+    </section>
+
+    <section id="endpoints">
+      <div class="sec-head">
+        <span class="sec-eyebrow mono">Especificação Técnica</span>
+        <h2>Matriz de Endpoints &amp; Deploy Rápido</h2>
+        <p>Compatibilidade drop-in com SDKs OpenAI, Anthropic Claude Code e clientes MCP.</p>
+      </div>
+      <div class="table-wrap" style="margin-bottom:28px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Endpoint</th>
+              <th>Método</th>
+              <th>Autenticação</th>
+              <th>Capacidade Principal</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="mono">/v1/chat/completions</td><td>POST</td><td>Bearer (&lt;VIRTUAL_KEY&gt;)</td><td>Chat OpenAI, SSE Streaming, Tools Nativas + Emuladas</td></tr>
+            <tr><td class="mono">/v1/messages</td><td>POST</td><td>Bearer / x-api-key</td><td>Compatível com Anthropic Claude SDK &amp; Claude Code</td></tr>
+            <tr><td class="mono">/mcp</td><td>POST</td><td>Bearer</td><td>Servidor MCP (RAG Search, Web Fetch, Modality Bridge)</td></tr>
+            <tr><td class="mono">/v1/search · /v1/web/fetch</td><td>POST</td><td>Bearer</td><td>Busca RAG (SearXNG, Brave, DuckDuckGo) &amp; Jina Reader</td></tr>
+            <tr><td class="mono">/api/admin/*</td><td>GET/POST</td><td>Bearer Mestre (AUTH_TOKEN)</td><td>Painel SPA embutido, Chaves Virtuais, Combos e Circuit Breakers</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="offer-box">
+        <div>
+          <span class="sec-eyebrow mono" style="text-align:left">Open Source · Licença MIT · Cloudflare Workers</span>
+          <h3 style="font-size:1.55rem;margin:4px 0 10px">Pronto para deploy na sua conta Cloudflare em segundos</h3>
+          <p style="color:var(--muted);margin:0">
+            Configure <code class="mono">wrangler secret put AUTH_TOKEN</code>, vincule seus namespaces KV (<code class="mono">OMNI_CACHE</code> e <code class="mono">OMNI_KEYS</code>) e publique seu gateway global na Edge.
+          </p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <a href="https://veroroute.24hs.eu.org/" class="btn btn-primary" target="_blank" rel="noopener">🌐 Abrir Gateway Oficial →</a>
+          <a href="https://github.com/samucamg/veroroute-edge" class="btn" target="_blank" rel="noopener">📦 Ver Repositório no GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="lightbox" role="dialog" aria-modal="true" aria-label="Visualização ampliada">
+    <button type="button" id="lightbox-close" aria-label="Fechar visualização">×</button>
+    <img id="lightbox-img" src="assets/brand/banner-hero.webp" alt="">
+    <div id="lightbox-caption"></div>
+  </div>
+
+  <footer>
+    <div class="wrap" style="display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;">
+      <img src="docs/images/logo-veroroute-edge-icon.png" alt="VeroRoute Edge Icon" style="width:24px;height:24px;border-radius:6px;">
+      <span>VeroRoute Edge — AI Gateway on Cloudflare Workers (MIT) ·</span>
+      <a href="https://veroroute.24hs.eu.org/" target="_blank" rel="noopener" style="color:var(--accent)">veroroute.24hs.eu.org</a> ·
+      <a href="https://github.com/samucamg/veroroute-edge" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      // Theme switcher persisted in localStorage
+      const orbs = document.querySelectorAll('.orb[data-theme]');
+      function setTheme(theme) {
+        const valid = ['orbita', 'esmeralda', 'carmesim'].includes(theme) ? theme : 'orbita';
+        document.documentElement.setAttribute('data-vero-theme', valid);
+        try { localStorage.setItem('veroroute_theme', valid); } catch (e) {}
+        orbs.forEach(o => o.classList.toggle('active', o.dataset.theme === valid));
+      }
+      orbs.forEach(o => o.addEventListener('click', () => setTheme(o.dataset.theme)));
+      try { setTheme(localStorage.getItem('veroroute_theme') || 'orbita'); } catch (e) { setTheme('orbita'); }
+
+      // Simulator tabs
+      const tabs = document.querySelectorAll('.sim-tab[data-sim]');
+      const panes = document.querySelectorAll('.sim-pane');
+      tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          const target = tab.dataset.sim;
+          tabs.forEach(t => t.classList.toggle('active', t === tab));
+          panes.forEach(p => p.classList.toggle('active', p.id === 'pane-' + target));
+        });
+      });
+
+      // TAB 1: Multi-Provider & Circuit Breaker Simulator
+      let strategy = 'priority';
+      let rrIndex = 0;
+      const providers = [
+        { id: 'gemini', name: 'Google Gemini 2.5 Flash', priority: 1, latency: 118, cost: 0.15, fails: 0, state: 'CLOSED' },
+        { id: 'anthropic', name: 'Anthropic Claude Sonnet', priority: 2, latency: 210, cost: 3.00, fails: 0, state: 'CLOSED' },
+        { id: 'openai', name: 'OpenAI-Compat (Groq)', priority: 3, latency: 74, cost: 0.27, fails: 0, state: 'CLOSED' },
+        { id: 'workers-ai', name: 'Cloudflare Workers AI', priority: 4, latency: 92, cost: 0.00, fails: 0, state: 'CLOSED' }
+      ];
+
+      function renderProviders(selectedId) {
+        const list = document.getElementById('prov-list');
+        list.innerHTML = providers.map(p => {
+          const cbClass = p.state === 'OPEN' ? 'cb-open' : (p.state === 'HALF-OPEN' ? 'cb-half' : 'cb-closed');
+          return `
+            <div class="prov-item ${p.state === 'OPEN' ? 'is-open' : ''} ${selectedId === p.id ? 'is-selected' : ''}">
+              <div>
+                <strong>${p.name}</strong>
+                <div class="mono" style="font-size:0.74rem;color:var(--muted)">
+                  prio #${p.priority} · ${p.latency}ms · $${p.cost.toFixed(2)}/1M · falhas: ${p.fails}/5
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="cb-pill ${cbClass} mono">${p.state}</span>
+                <button type="button" class="btn btn-sm" onclick="window._toggleFail('${p.id}')">
+                  ${p.state === 'OPEN' ? '↺ Restaurar' : '⚡ Simular Falha'}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      window._toggleFail = function (id) {
+        const p = providers.find(x => x.id === id);
+        if (!p) return;
+        if (p.state === 'OPEN') {
+          p.fails = 0;
+          p.state = 'CLOSED';
+        } else {
+          p.fails = 5;
+          p.state = 'OPEN';
+        }
+        renderProviders(null);
+      };
+
+      document.querySelectorAll('#strategy-bar .opt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          strategy = btn.dataset.strat;
+          document.querySelectorAll('#strategy-bar .opt-btn').forEach(b => b.classList.toggle('active', b === btn));
+        });
+      });
+
+      function pickCandidate() {
+        const alive = providers.filter(p => p.state !== 'OPEN');
+        if (alive.length === 0) return null;
+        if (strategy === 'lowest-latency') return [...alive].sort((a, b) => a.latency - b.latency)[0];
+        if (strategy === 'cheapest') return [...alive].sort((a, b) => a.cost - b.cost)[0];
+        if (strategy === 'load-balance') {
+          const chosen = alive[rrIndex % alive.length];
+          rrIndex++;
+          return chosen;
+        }
+        return [...alive].sort((a, b) => a.priority - b.priority)[0];
+      }
+
+      document.getElementById('btn-dispatch-req').addEventListener('click', () => {
+        const openOnes = providers.filter(p => p.state === 'OPEN');
+        const chosen = pickCandidate();
+        const log = document.getElementById('route-log');
+        const lines = [`<div class="term-cmd">$ POST /v1/chat/completions (strategy=${strategy})</div>`];
+
+        openOnes.forEach(o => {
+          lines.push(`<div class="term-err">[CIRCUIT OPEN] Ignorando ${o.id} (5 falhas · cooldown 5m)</div>`);
+        });
+
+        if (!chosen) {
+          lines.push(`<div class="term-err">[HTTP 503] Todos os provedores estão OPEN. Clique em "Restaurar Todos".</div>`);
+          document.getElementById('hdr-prov').textContent = 'none';
+          document.getElementById('hdr-lat').textContent = '--';
+          document.getElementById('hdr-hops').textContent = openOnes.length + ' skip';
+          document.getElementById('hdr-cb').textContent = 'ALL OPEN';
+          document.getElementById('route-summary').textContent = '503 Service Unavailable';
+        } else {
+          const hops = openOnes.length + 1;
+          lines.push(`<div class="term-warn">[CASCADE] Hop #${hops} → roteando para ${chosen.name}...</div>`);
+          lines.push(`<div class="term-ok">[HTTP 200 OK] X-Vero-Provider: ${chosen.id} · X-Vero-Latency: ${chosen.latency}ms</div>`);
+          document.getElementById('hdr-prov').textContent = chosen.id;
+          document.getElementById('hdr-lat').textContent = chosen.latency + ' ms';
+          document.getElementById('hdr-hops').textContent = hops + (hops === 1 ? ' hop' : ' hops');
+          document.getElementById('hdr-cb').textContent = openOnes.length > 0 ? 'FAILOVER' : 'CLOSED';
+          document.getElementById('route-summary').textContent = '200 OK via ' + chosen.id;
+        }
+        log.innerHTML = lines.join('');
+        renderProviders(chosen ? chosen.id : null);
+      });
+
+      document.getElementById('btn-reset-cb').addEventListener('click', () => {
+        providers.forEach(p => { p.fails = 0; p.state = 'CLOSED'; });
+        renderProviders(null);
+      });
+      renderProviders('gemini');
+
+      // TAB 2: Compression & RAG Simulator
+      let compOn = true;
+      let ragEngine = 'SearXNG';
+      function renderRag() {
+        const rawTokens = 18400;
+        const sentTokens = compOn ? 8832 : 18400;
+        document.getElementById('rag-raw').textContent = rawTokens.toLocaleString('pt-BR');
+        document.getElementById('rag-sent').textContent = compOn ? '8.832 (-52%)' : '18.400 (0%)';
+        document.getElementById('rag-sent').style.color = compOn ? 'var(--ok)' : 'var(--warn)';
+        document.getElementById('rag-engine').textContent = ragEngine;
+        document.getElementById('rag-save').textContent = compOn ? '$0.014 / req' : '$0.000 / req';
+
+        const payload = {
+          model: "combo-smart",
+          enable_context_compression: compOn,
+          rag_dispatcher: {
+            engine: ragEngine,
+            endpoint: ragEngine === "Jina Reader" ? "/v1/web/fetch" : "/v1/search",
+            status: "200 OK",
+            snippets_injected: 4
+          },
+          usage_estimate: {
+            raw_prompt_tokens: rawTokens,
+            compressed_tokens: sentTokens,
+            saved_pct: compOn ? "52.0%" : "0.0%"
+          }
+        };
+        document.getElementById('rag-json').textContent = JSON.stringify(payload, null, 2);
+      }
+
+      const compBtn = document.getElementById('btn-comp-toggle');
+      compBtn.addEventListener('click', () => {
+        compOn = !compOn;
+        compBtn.textContent = compOn ? 'ATIVADO (ON)' : 'DESATIVADO (OFF)';
+        compBtn.classList.toggle('off', !compOn);
+        renderRag();
+      });
+      document.querySelectorAll('#rag-bar .opt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          ragEngine = btn.dataset.rag;
+          document.querySelectorAll('#rag-bar .opt-btn').forEach(b => b.classList.toggle('active', b === btn));
+          renderRag();
+        });
+      });
+      document.getElementById('btn-run-rag').addEventListener('click', renderRag);
+      renderRag();
+
+      // TAB 3: Modality Bridge & MCP
+      const epSpecs = {
+        openai: {
+          req: {
+            endpoint: "POST /v1/chat/completions",
+            headers: { Authorization: "Bearer <YOUR_VIRTUAL_KEY>" },
+            body: { model: "combo-fast", stream: true, messages: [{ role: "user", content: "Resuma o status da edge." }] }
+          },
+          res: {
+            status: "200 OK (text/event-stream)",
+            headers: { "X-Vero-Provider": "groq", "X-Vero-Cache": "MISS" },
+            data: { id: "chatcmpl-edge-01", choices: [{ delta: { content: "Gateway operando em 300+ PoPs..." } }] }
+          }
+        },
+        anthropic: {
+          req: {
+            endpoint: "POST /v1/messages",
+            headers: { "x-api-key": "<YOUR_VIRTUAL_KEY>", "anthropic-version": "2023-06-01" },
+            body: { model: "claude-3-5-sonnet", max_tokens: 1024, messages: [{ role: "user", content: "Analise a imagem anexa." }] }
+          },
+          res: {
+            status: "200 OK (Modality Bridge -> Vision Fallback)",
+            headers: { "X-Vero-Bridge": "vision-transcribed", "X-Vero-Provider": "gemini" },
+            content: [{ type: "text", text: "Imagem transcrita pelo Modality Bridge e respondida no formato Anthropic." }]
+          }
+        },
+        mcp: {
+          req: {
+            endpoint: "POST /mcp (JSON-RPC 2.0)",
+            headers: { Authorization: "Bearer <YOUR_VIRTUAL_KEY>" },
+            body: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "web_search", arguments: { query: "Cloudflare Workers KV" } } }
+          },
+          res: {
+            jsonrpc: "2.0",
+            id: 1,
+            result: { engine: "SearXNG", items: [{ title: "Workers KV Docs", url: "https://developers.cloudflare.com/kv/" }] }
+          }
+        }
+      };
+
+      function renderEndpoint(key) {
+        const spec = epSpecs[key] || epSpecs.openai;
+        document.getElementById('ep-req').textContent = JSON.stringify(spec.req, null, 2);
+        document.getElementById('ep-res').textContent = JSON.stringify(spec.res, null, 2);
+      }
+      document.querySelectorAll('#ep-bar .opt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#ep-bar .opt-btn').forEach(b => b.classList.toggle('active', b === btn));
+          renderEndpoint(btn.dataset.ep);
+        });
+      });
+      renderEndpoint('openai');
+
+      // Lightbox modal
+      const lb = document.getElementById('lightbox');
+      const lbImg = document.getElementById('lightbox-img');
+      const lbCap = document.getElementById('lightbox-caption');
+      window.openLightbox = function (src, caption) {
+        lbImg.src = src;
+        lbImg.alt = caption || '';
+        lbCap.textContent = caption || '';
+        lb.classList.add('open');
+      };
+      function closeLightbox() { lb.classList.remove('open'); }
+      document.getElementById('lightbox-close').addEventListener('click', closeLightbox);
+      lb.addEventListener('click', (e) => { if (e.target === lb) closeLightbox(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
+    })();
+  </script>
+</body>
+</html>

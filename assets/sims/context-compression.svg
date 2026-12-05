@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="75%">
+      <stop offset="0%" stop-color="#0c1427" />
+      <stop offset="60%" stop-color="#060912" />
+      <stop offset="100%" stop-color="#03050a" />
+    </radialGradient>
+    <linearGradient id="funnelGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="rgba(0, 229, 255, 0.2)" />
+      <stop offset="50%" stop-color="rgba(139, 92, 246, 0.25)" />
+      <stop offset="100%" stop-color="rgba(16, 185, 129, 0.25)" />
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="rgba(18, 26, 43, 0.9)" />
+      <stop offset="100%" stop-color="rgba(11, 16, 28, 0.96)" />
+    </linearGradient>
+  </defs>
+
+  <style>
+    @keyframes compressBeam {
+      0% { transform: translateX(0px) scaleY(1); opacity: 0; }
+      15% { opacity: 1; }
+      50% { transform: translateX(130px) scaleY(0.75); opacity: 1; }
+      85% { transform: translateX(250px) scaleY(0.5); opacity: 1; }
+      100% { transform: translateX(280px) scaleY(0.5); opacity: 0; }
+    }
+    @keyframes barShrink {
+      0%, 100% { width: 170px; }
+      50% { width: 88px; }
+    }
+    @keyframes railPulse {
+      0% { stroke-dashoffset: 28; }
+      100% { stroke-dashoffset: 0; }
+    }
+    .beam-1 { animation: compressBeam 2.8s linear infinite; transform-origin: center; }
+    .beam-2 { animation: compressBeam 2.8s linear 1.4s infinite; transform-origin: center; }
+    .rail-pulse { animation: railPulse 1.3s linear infinite; }
+    .shrink-bar { animation: barShrink 3.2s ease-in-out infinite; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .beam-1, .beam-2, .rail-pulse, .shrink-bar { animation: none; }
+    }
+  </style>
+
+  <!-- Background -->
+  <rect width="960" height="540" fill="url(#bgGlow)" />
+
+  <!-- macOS Window Frame -->
+  <rect x="24" y="24" width="912" height="492" rx="14" fill="#0c1017" stroke="rgba(255,255,255,0.09)" stroke-width="1.5" />
+  <path d="M 24,38 A 14,14 0 0,1 38,24 L 922,24 A 14,14 0 0,1 936,38 L 936,66 L 24,66 Z" fill="#111622" />
+  <line x1="24" y1="66" x2="936" y2="66" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
+  <circle cx="48" cy="45" r="6" fill="#ff5f57" />
+  <circle cx="68" cy="45" r="6" fill="#febc2e" />
+  <circle cx="88" cy="45" r="6" fill="#28c840" />
+
+  <text x="480" y="49" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" text-anchor="middle">
+    veroroute-edge — context compression pipeline (ENABLE_CONTEXT_COMPRESSION=true)
+  </text>
+
+  <!-- Left Card: Raw Prompt -->
+  <g transform="translate(48, 100)">
+    <rect width="236" height="384" rx="12" fill="url(#cardGrad)" stroke="rgba(245, 158, 11, 0.35)" stroke-width="1.4" />
+    <path d="M 0,12 A 12,12 0 0,1 12,0 L 224,0 A 12,12 0 0,1 236,12 L 236,46 L 0,46 Z" fill="rgba(245, 158, 11, 0.08)" />
+    <text x="18" y="23" fill="#FBBF24" font-family="'Inter', sans-serif" font-size="12" font-weight="800">PROMPT BRUTO (RAW)</text>
+    <text x="18" y="38" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="9">18.400 TOKENS ENTRADA</text>
+
+    <g transform="translate(16, 62)">
+      <rect width="204" height="64" rx="8" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.08)" />
+      <text x="12" y="22" fill="#E2E8F0" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">Histórico Longo (42 msgs)</text>
+      <rect x="12" y="34" width="176" height="8" rx="4" fill="rgba(245, 158, 11, 0.45)" />
+      <rect x="12" y="47" width="142" height="6" rx="3" fill="rgba(148, 163, 184, 0.25)" />
+    </g>
+
+    <g transform="translate(16, 138)">
+      <rect width="204" height="64" rx="8" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.08)" />
+      <text x="12" y="22" fill="#E2E8F0" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">Logs &amp; Whitespace Extra</text>
+      <rect x="12" y="34" width="170" height="8" rx="4" fill="rgba(248, 113, 113, 0.45)" />
+      <rect x="12" y="47" width="120" height="6" rx="3" fill="rgba(148, 163, 184, 0.25)" />
+    </g>
+
+    <g transform="translate(16, 214)">
+      <rect width="204" height="64" rx="8" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.08)" />
+      <text x="12" y="22" fill="#E2E8F0" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">Schemas JSON Repetidos</text>
+      <rect x="12" y="34" width="164" height="8" rx="4" fill="rgba(139, 92, 246, 0.45)" />
+      <rect x="12" y="47" width="134" height="6" rx="3" fill="rgba(148, 163, 184, 0.25)" />
+    </g>
+
+    <rect x="16" y="302" width="204" height="62" rx="9" fill="rgba(245, 158, 11, 0.1)" stroke="rgba(245, 158, 11, 0.3)" />
+    <text x="118" y="328" fill="#FBBF24" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="900" text-anchor="middle">18.400 tokens</text>
+    <text x="118" y="347" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5" text-anchor="middle">Custo alto · Risco de truncamento</text>
+  </g>
+
+  <!-- Center Funnel: Compression Engine -->
+  <g transform="translate(332, 118)">
+    <polygon points="0,30 296,86 296,262 0,318" fill="url(#funnelGrad)" stroke="rgba(0, 229, 255, 0.45)" stroke-width="1.8" />
+    <text x="148" y="22" fill="#00E5FF" font-family="'Inter', sans-serif" font-size="13" font-weight="900" text-anchor="middle">FUNIL DE COMPRESSÃO EDGE</text>
+
+    <!-- Compression Steps inside Funnel -->
+    <g transform="translate(26, 78)">
+      <rect width="244" height="44" rx="8" fill="rgba(6, 9, 18, 0.85)" stroke="rgba(0, 229, 255, 0.35)" />
+      <text x="14" y="19" fill="#00E5FF" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800">1. Deduplicação Semântica</text>
+      <text x="14" y="34" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5">Remove blocos e instruções repetidas</text>
+    </g>
+
+    <g transform="translate(26, 134)">
+      <rect width="244" height="44" rx="8" fill="rgba(6, 9, 18, 0.85)" stroke="rgba(139, 92, 246, 0.4)" />
+      <text x="14" y="19" fill="#A78BFA" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800">2. Podagem de Ruído &amp; Boilerplate</text>
+      <text x="14" y="34" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5">Preserva código, system prompt e última query</text>
+    </g>
+
+    <g transform="translate(26, 190)">
+      <rect width="244" height="44" rx="8" fill="rgba(6, 9, 18, 0.85)" stroke="rgba(16, 185, 129, 0.4)" />
+      <text x="14" y="19" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800">3. Compactação JSON / Tool State</text>
+      <rect x="14" y="29" width="170" height="6" rx="3" fill="#34D399" class="shrink-bar" />
+    </g>
+
+    <rect x="52" y="330" width="192" height="32" rx="8" fill="rgba(16, 185, 129, 0.14)" stroke="rgba(16, 185, 129, 0.4)" />
+    <text x="148" y="350" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800" text-anchor="middle">-52% TOKENS · &lt;4ms EDGE</text>
+  </g>
+
+  <!-- Rails & Animated Packets -->
+  <line x1="284" y1="292" x2="332" y2="292" stroke="#00E5FF" stroke-width="2.5" stroke-dasharray="6,6" class="rail-pulse" />
+  <line x1="628" y1="292" x2="676" y2="292" stroke="#34D399" stroke-width="2.5" stroke-dasharray="6,6" class="rail-pulse" />
+
+  <g transform="translate(300, 282)">
+    <g class="beam-1">
+      <rect width="34" height="18" rx="5" fill="#00E5FF" />
+      <text x="17" y="12" fill="#060912" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="900" text-anchor="middle">TOK</text>
+    </g>
+  </g>
+  <g transform="translate(300, 282)">
+    <g class="beam-2">
+      <rect width="34" height="18" rx="5" fill="#A78BFA" />
+      <text x="17" y="12" fill="#060912" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="900" text-anchor="middle">CTX</text>
+    </g>
+  </g>
+
+  <!-- Right Card: Compressed Output -->
+  <g transform="translate(676, 100)">
+    <rect width="236" height="384" rx="12" fill="url(#cardGrad)" stroke="rgba(16, 185, 129, 0.42)" stroke-width="1.6" />
+    <path d="M 0,12 A 12,12 0 0,1 12,0 L 224,0 A 12,12 0 0,1 236,12 L 236,46 L 0,46 Z" fill="rgba(16, 185, 129, 0.1)" />
+    <text x="18" y="23" fill="#34D399" font-family="'Inter', sans-serif" font-size="12" font-weight="800">PAYLOAD OTIMIZADO</text>
+    <text x="18" y="38" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="9">8.832 TOKENS ENVIADOS</text>
+
+    <g transform="translate(16, 66)">
+      <rect width="204" height="74" rx="8" fill="rgba(16, 185, 129, 0.08)" stroke="rgba(16, 185, 129, 0.3)" />
+      <text x="12" y="24" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="11.5" font-weight="700">Economia Real</text>
+      <text x="12" y="45" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="15" font-weight="900">-9.568 tokens</text>
+      <text x="12" y="62" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5">Header: X-Vero-Saved-Tokens</text>
+    </g>
+
+    <g transform="translate(16, 154)">
+      <rect width="204" height="122" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(0, 229, 255, 0.25)" />
+      <text x="12" y="22" fill="#00E5FF" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800">BENEFÍCIOS DIRETOS</text>
+      <text x="12" y="44" fill="#E2E8F0" font-family="'Inter', sans-serif" font-size="10">✓ Menor latência TTFT</text>
+      <text x="12" y="64" fill="#E2E8F0" font-family="'Inter', sans-serif" font-size="10">✓ Menor custo USD por req</text>
+      <text x="12" y="84" fill="#E2E8F0" font-family="'Inter', sans-serif" font-size="10">✓ Mais espaço p/ resposta</text>
+      <text x="12" y="104" fill="#E2E8F0" font-family="'Inter', sans-serif" font-size="10">✓ Sem perda de intenção</text>
+    </g>
+
+    <rect x="16" y="302" width="204" height="62" rx="9" fill="rgba(0, 229, 255, 0.09)" stroke="rgba(0, 229, 255, 0.3)" />
+    <text x="118" y="328" fill="#00E5FF" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="900" text-anchor="middle">Pronto para Upstream</text>
+    <text x="118" y="347" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5" text-anchor="middle">Gemini · Claude · DeepSeek</text>
+  </g>
+</svg>

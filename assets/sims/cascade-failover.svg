@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="75%">
+      <stop offset="0%" stop-color="#0c1427" />
+      <stop offset="60%" stop-color="#060912" />
+      <stop offset="100%" stop-color="#03050a" />
+    </radialGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="rgba(18, 26, 43, 0.9)" />
+      <stop offset="100%" stop-color="rgba(11, 16, 28, 0.96)" />
+    </linearGradient>
+    <linearGradient id="cyanEmerald" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+  </defs>
+
+  <style>
+    @keyframes dashFlow {
+      0% { stroke-dashoffset: 32; }
+      100% { stroke-dashoffset: 0; }
+    }
+    @keyframes shieldPulse {
+      0%, 100% { transform: scale(1); opacity: 0.92; }
+      50% { transform: scale(1.04); opacity: 1; }
+    }
+    @keyframes failoverDot {
+      0% { transform: translate(0px, 0px); opacity: 0; }
+      15% { opacity: 1; }
+      45% { transform: translate(115px, 0px); opacity: 1; }
+      75% { transform: translate(230px, 95px); opacity: 1; }
+      95% { transform: translate(310px, 95px); opacity: 0.9; }
+      100% { transform: translate(310px, 95px); opacity: 0; }
+    }
+    @keyframes openGlow {
+      0%, 100% { stroke: rgba(248, 113, 113, 0.55); }
+      50% { stroke: rgba(248, 113, 113, 1); }
+    }
+    .dash-flow { animation: dashFlow 1.2s linear infinite; }
+    .shield-anim { animation: shieldPulse 2.8s ease-in-out infinite; transform-origin: center; }
+    .failover-pkt { animation: failoverDot 3.4s ease-in-out infinite; }
+    .open-card { animation: openGlow 1.8s ease-in-out infinite; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .dash-flow, .shield-anim, .failover-pkt, .open-card { animation: none; }
+    }
+  </style>
+
+  <!-- Background -->
+  <rect width="960" height="540" fill="url(#bgGlow)" />
+
+  <!-- macOS Window Frame -->
+  <rect x="24" y="24" width="912" height="492" rx="14" fill="#0c1017" stroke="rgba(255,255,255,0.09)" stroke-width="1.5" />
+  <path d="M 24,38 A 14,14 0 0,1 38,24 L 922,24 A 14,14 0 0,1 936,38 L 936,66 L 24,66 Z" fill="#111622" />
+  <line x1="24" y1="66" x2="936" y2="66" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
+  <circle cx="48" cy="45" r="6" fill="#ff5f57" />
+  <circle cx="68" cy="45" r="6" fill="#febc2e" />
+  <circle cx="88" cy="45" r="6" fill="#28c840" />
+
+  <text x="480" y="49" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" text-anchor="middle">
+    veroroute-edge — cascade router &amp; circuit breaker (5 falhas → OPEN 5m)
+  </text>
+
+  <!-- Top Strategy Pills -->
+  <g transform="translate(48, 86)">
+    <rect width="864" height="44" rx="10" fill="rgba(17, 22, 34, 0.9)" stroke="rgba(148, 163, 184, 0.18)" />
+    <text x="18" y="26" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700">ESTRATÉGIAS:</text>
+    <rect x="122" y="10" width="94" height="24" rx="6" fill="rgba(0, 229, 255, 0.16)" stroke="#00E5FF" />
+    <text x="169" y="26" fill="#00E5FF" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800" text-anchor="middle">priority</text>
+
+    <rect x="228" y="10" width="124" height="24" rx="6" fill="rgba(255,255,255,0.03)" stroke="rgba(148, 163, 184, 0.25)" />
+    <text x="290" y="26" fill="#E2E8F0" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700" text-anchor="middle">lowest-latency</text>
+
+    <rect x="364" y="10" width="96" height="24" rx="6" fill="rgba(255,255,255,0.03)" stroke="rgba(148, 163, 184, 0.25)" />
+    <text x="412" y="26" fill="#E2E8F0" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700" text-anchor="middle">cheapest</text>
+
+    <rect x="472" y="10" width="110" height="24" rx="6" fill="rgba(255,255,255,0.03)" stroke="rgba(148, 163, 184, 0.25)" />
+    <text x="527" y="26" fill="#E2E8F0" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700" text-anchor="middle">load-balance</text>
+
+    <rect x="594" y="10" width="252" height="24" rx="6" fill="rgba(16, 185, 129, 0.12)" stroke="rgba(16, 185, 129, 0.35)" />
+    <text x="720" y="26" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700" text-anchor="middle">AbortSignal Timeout · KV Cooldown 60s</text>
+  </g>
+
+  <!-- Left Node: Cascade Router -->
+  <g transform="translate(48, 152)">
+    <rect width="230" height="332" rx="12" fill="url(#cardGrad)" stroke="url(#cyanEmerald)" stroke-width="1.6" />
+    <text x="20" y="30" fill="#00E5FF" font-family="'Inter', sans-serif" font-size="13" font-weight="800">CASCADE ROUTER</text>
+    <text x="20" y="46" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="9">ORDENAÇÃO &amp; RESILIÊNCIA</text>
+
+    <g transform="translate(16, 66)">
+      <rect width="198" height="58" rx="8" fill="rgba(255,255,255,0.03)" stroke="rgba(0, 229, 255, 0.25)" />
+      <text x="12" y="22" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="11" font-weight="700">1. Candidatos Ordenados</text>
+      <text x="12" y="39" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5">Priority / P2C / LKGP / Cost</text>
+    </g>
+
+    <g transform="translate(16, 136)">
+      <rect width="198" height="58" rx="8" fill="rgba(248, 113, 113, 0.08)" stroke="rgba(248, 113, 113, 0.35)" />
+      <text x="12" y="22" fill="#FCA5A5" font-family="'Inter', sans-serif" font-size="11" font-weight="700">2. Detecção 429 / 5xx</text>
+      <text x="12" y="39" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5">Failover imediato sem abortar</text>
+    </g>
+
+    <g transform="translate(16, 206)">
+      <rect width="198" height="58" rx="8" fill="rgba(16, 185, 129, 0.08)" stroke="rgba(16, 185, 129, 0.35)" />
+      <text x="12" y="22" fill="#34D399" font-family="'Inter', sans-serif" font-size="11" font-weight="700">3. Desvio em &lt;15ms</text>
+      <text x="12" y="39" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5">X-Vero-Provider: fallback</text>
+    </g>
+
+    <rect x="16" y="280" width="198" height="34" rx="8" fill="rgba(0, 229, 255, 0.1)" stroke="rgba(0, 229, 255, 0.3)" />
+    <text x="115" y="301" fill="#00E5FF" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700" text-anchor="middle">99.99% Uptime Garantido</text>
+  </g>
+
+  <!-- Center Circuit Breaker Shield -->
+  <g transform="translate(332, 204)">
+    <g class="shield-anim">
+      <rect width="188" height="228" rx="14" fill="#0d1424" stroke="rgba(251, 191, 36, 0.45)" stroke-width="1.6" />
+      <text x="94" y="28" fill="#FBBF24" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" text-anchor="middle">CIRCUIT BREAKER</text>
+      <path d="M 94,46 L 126,58 L 126,88 C 126,110 112,126 94,134 C 76,126 62,110 62,88 L 62,58 Z" fill="rgba(251, 191, 36, 0.12)" stroke="#FBBF24" stroke-width="2" />
+      <text x="94" y="95" fill="#F8FAFC" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="800" text-anchor="middle">5x ERR</text>
+      <text x="94" y="158" fill="#F87171" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700" text-anchor="middle">OPEN: Ignora por 5 min</text>
+      <text x="94" y="176" fill="#FBBF24" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700" text-anchor="middle">HALF-OPEN: Probe 1 req</text>
+      <text x="94" y="194" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700" text-anchor="middle">CLOSED: Fluxo normal</text>
+    </g>
+  </g>
+
+  <!-- Animated Failover Rails -->
+  <path d="M 278,220 L 332,220" stroke="#F87171" stroke-width="2.5" stroke-dasharray="5,5" class="dash-flow" fill="none" />
+  <path d="M 520,210 L 598,210" stroke="rgba(248, 113, 113, 0.4)" stroke-width="2" stroke-dasharray="5,5" fill="none" />
+  <path d="M 520,318 L 598,318" stroke="#34D399" stroke-width="2.5" stroke-dasharray="6,6" class="dash-flow" fill="none" />
+  <path d="M 520,422 L 598,422" stroke="#00E5FF" stroke-width="2" stroke-dasharray="6,6" class="dash-flow" fill="none" />
+
+  <!-- Animated Failover Packet -->
+  <g transform="translate(288, 212)">
+    <g class="failover-pkt">
+      <rect width="34" height="14" rx="4" fill="#00E5FF" />
+      <text x="17" y="10" fill="#060912" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="900" text-anchor="middle">FAIL</text>
+    </g>
+  </g>
+
+  <!-- Right Column: Provider Targets -->
+  <!-- Target 1: OPEN / Failed -->
+  <g transform="translate(598, 152)">
+    <rect width="314" height="98" rx="11" fill="rgba(248, 113, 113, 0.08)" stroke="#F87171" stroke-width="1.5" class="open-card" />
+    <rect x="218" y="14" width="80" height="22" rx="6" fill="rgba(248, 113, 113, 0.2)" />
+    <text x="258" y="29" fill="#FCA5A5" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="800" text-anchor="middle">OPEN (429)</text>
+    <text x="18" y="30" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="13" font-weight="800">1. Primary: Gemini Flash</text>
+    <text x="18" y="52" fill="#FCA5A5" font-family="'JetBrains Mono', monospace" font-size="9.5">5 falhas consecutivas · Cooldown 300s</text>
+    <text x="18" y="72" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="9">Circuito aberto — tráfego desviado</text>
+  </g>
+
+  <!-- Target 2: Fallback Success -->
+  <g transform="translate(598, 268)">
+    <rect width="314" height="102" rx="11" fill="rgba(16, 185, 129, 0.1)" stroke="#34D399" stroke-width="1.8" />
+    <rect x="210" y="14" width="88" height="22" rx="6" fill="rgba(16, 185, 129, 0.22)" />
+    <text x="254" y="29" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="800" text-anchor="middle">200 OK · 142ms</text>
+    <text x="18" y="30" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="13" font-weight="800">2. Fallback: Groq / Cerebras</text>
+    <text x="18" y="52" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="9.5">X-Vero-Cascade-Hop: 2 · CLOSED</text>
+    <text x="18" y="74" fill="#CBD5E1" font-family="'JetBrains Mono', monospace" font-size="9">Resposta entregue sem erro ao cliente</text>
+  </g>
+
+  <!-- Target 3: Final Standby -->
+  <g transform="translate(598, 386)">
+    <rect width="314" height="98" rx="11" fill="rgba(255,255,255,0.03)" stroke="rgba(0, 229, 255, 0.35)" stroke-width="1.2" />
+    <rect x="218" y="14" width="80" height="22" rx="6" fill="rgba(0, 229, 255, 0.15)" />
+    <text x="258" y="29" fill="#00E5FF" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="800" text-anchor="middle">STANDBY</text>
+    <text x="18" y="30" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="13" font-weight="800">3. Edge: Workers AI (@cf)</text>
+    <text x="18" y="52" fill="#00E5FF" font-family="'JetBrains Mono', monospace" font-size="9.5">Binding nativo env.AI · Zero falha de rede</text>
+    <text x="18" y="72" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="9">Tool Calling Emulado + SSE garantido</text>
+  </g>
+</svg>

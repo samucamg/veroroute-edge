@@ -1,0 +1,251 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="75%">
+      <stop offset="0%" stop-color="#0c1427" />
+      <stop offset="60%" stop-color="#060912" />
+      <stop offset="100%" stop-color="#03050a" />
+    </radialGradient>
+    <radialGradient id="centerGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="rgba(0, 229, 255, 0.2)" />
+      <stop offset="100%" stop-color="transparent" />
+    </radialGradient>
+    <linearGradient id="cyanPurple" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF" />
+      <stop offset="100%" stop-color="#8B5CF6" />
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="rgba(18, 26, 43, 0.9)" />
+      <stop offset="100%" stop-color="rgba(11, 16, 28, 0.96)" />
+    </linearGradient>
+  </defs>
+
+  <style>
+    @keyframes pulseCore {
+      0%, 100% { filter: drop-shadow(0 0 10px rgba(0,229,255,0.28)); }
+      50% { filter: drop-shadow(0 0 22px rgba(0,229,255,0.62)); }
+    }
+    @keyframes railDash {
+      0% { stroke-dashoffset: 36; }
+      100% { stroke-dashoffset: 0; }
+    }
+    @keyframes packetMoveRight {
+      0% { transform: translateX(0px); opacity: 0; }
+      15% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { transform: translateX(74px); opacity: 0; }
+    }
+    @keyframes packetMoveDown {
+      0% { transform: translateY(0px); opacity: 0.35; }
+      50% { transform: translateY(4px); opacity: 1; }
+      100% { transform: translateY(0px); opacity: 0.35; }
+    }
+    .pulse-core { animation: pulseCore 3.8s ease-in-out infinite; }
+    .rail-dash { animation: railDash 1.4s linear infinite; }
+    .pkt-1 { animation: packetMoveRight 2.4s linear infinite; }
+    .pkt-2 { animation: packetMoveRight 2.4s linear 0.8s infinite; }
+    .pkt-3 { animation: packetMoveRight 2.4s linear 1.6s infinite; }
+    .badge-pulse { animation: packetMoveDown 2.6s ease-in-out infinite; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-core, .rail-dash, .pkt-1, .pkt-2, .pkt-3, .badge-pulse { animation: none; }
+    }
+  </style>
+
+  <!-- Background Canvas -->
+  <rect width="960" height="540" fill="url(#bgGlow)" />
+  <circle cx="480" cy="285" r="290" fill="url(#centerGlow)" />
+
+  <!-- macOS Window Frame -->
+  <rect x="24" y="24" width="912" height="492" rx="14" fill="#0c1017" stroke="rgba(255,255,255,0.09)" stroke-width="1.5" />
+  <path d="M 24,38 A 14,14 0 0,1 38,24 L 922,24 A 14,14 0 0,1 936,38 L 936,66 L 24,66 Z" fill="#111622" />
+  <line x1="24" y1="66" x2="936" y2="66" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
+
+  <!-- macOS Traffic Lights -->
+  <circle cx="48" cy="45" r="6" fill="#ff5f57" />
+  <circle cx="68" cy="45" r="6" fill="#febc2e" />
+  <circle cx="88" cy="45" r="6" fill="#28c840" />
+
+  <!-- Window Title -->
+  <text x="480" y="49" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="600" text-anchor="middle" letter-spacing="0.04em">
+    veroroute-edge — multi-provider routing &amp; protocol translation
+  </text>
+
+  <!-- Connection Rails: Left -> Center -->
+  <g stroke="rgba(0, 229, 255, 0.35)" stroke-width="2" stroke-dasharray="6,6" fill="none">
+    <path class="rail-dash" d="M 285,175 L 365,240" />
+    <path class="rail-dash" d="M 285,280 L 365,280" />
+    <path class="rail-dash" d="M 285,385 L 365,320" />
+  </g>
+
+  <!-- Connection Rails: Center -> Right -->
+  <g stroke="rgba(139, 92, 246, 0.4)" stroke-width="2" stroke-dasharray="6,6" fill="none">
+    <path class="rail-dash" d="M 595,215 L 675,155" />
+    <path class="rail-dash" d="M 595,260 L 675,240" />
+    <path class="rail-dash" d="M 595,305 L 675,325" />
+    <path class="rail-dash" d="M 595,350 L 675,410" />
+  </g>
+
+  <!-- Animated Packets Left -> Center -->
+  <g transform="translate(285, 275)">
+    <g class="pkt-1">
+      <rect width="26" height="12" rx="4" fill="#00E5FF" />
+      <text x="13" y="9" fill="#060912" font-family="'JetBrains Mono', monospace" font-size="7" font-weight="800" text-anchor="middle">REQ</text>
+    </g>
+  </g>
+  <g transform="translate(285, 195)">
+    <g class="pkt-2">
+      <rect width="28" height="12" rx="4" fill="#34D399" />
+      <text x="14" y="9" fill="#060912" font-family="'JetBrains Mono', monospace" font-size="7" font-weight="800" text-anchor="middle">SSE</text>
+    </g>
+  </g>
+  <g transform="translate(285, 345)">
+    <g class="pkt-3">
+      <rect width="28" height="12" rx="4" fill="#A78BFA" />
+      <text x="14" y="9" fill="#060912" font-family="'JetBrains Mono', monospace" font-size="7" font-weight="800" text-anchor="middle">MCP</text>
+    </g>
+  </g>
+
+  <!-- Animated Packets Center -> Right -->
+  <g transform="translate(595, 232)">
+    <g class="pkt-1">
+      <rect width="28" height="12" rx="4" fill="#38BDF8" />
+      <text x="14" y="9" fill="#060912" font-family="'JetBrains Mono', monospace" font-size="7" font-weight="800" text-anchor="middle">LLM</text>
+    </g>
+  </g>
+  <g transform="translate(595, 315)">
+    <g class="pkt-2">
+      <rect width="28" height="12" rx="4" fill="#F59E0B" />
+      <text x="14" y="9" fill="#060912" font-family="'JetBrains Mono', monospace" font-size="7" font-weight="800" text-anchor="middle">CF</text>
+    </g>
+  </g>
+
+  <!-- ================= LEFT CARD: CLIENT ENDPOINTS ================= -->
+  <g transform="translate(48, 96)">
+    <rect width="237" height="390" rx="12" fill="url(#cardGrad)" stroke="rgba(148, 163, 184, 0.22)" stroke-width="1.2" />
+    <path d="M 0,12 A 12,12 0 0,1 12,0 L 225,0 A 12,12 0 0,1 237,12 L 237,46 L 0,46 Z" fill="rgba(0, 229, 255, 0.06)" />
+    <text x="18" y="23" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="12" font-weight="800">CLIENTES &amp; PROTOCOLOS</text>
+    <text x="18" y="37" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="9">COMPATIBILIDADE UNIFICADA</text>
+
+    <!-- OpenAI Endpoint -->
+    <g transform="translate(14, 62)">
+      <rect width="209" height="82" rx="9" fill="rgba(255,255,255,0.025)" stroke="rgba(0, 229, 255, 0.28)" />
+      <rect x="12" y="12" width="54" height="18" rx="4" fill="rgba(0, 229, 255, 0.14)" />
+      <text x="39" y="24" fill="#00E5FF" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="700" text-anchor="middle">OPENAI</text>
+      <text x="12" y="46" fill="#E2E8F0" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700">/v1/chat/completions</text>
+      <text x="12" y="62" fill="#94A3B8" font-family="'Inter', sans-serif" font-size="9.5">Streaming SSE · Tools · /v1/responses</text>
+      <text x="12" y="74" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="8.5">Bearer &lt;YOUR_VIRTUAL_KEY&gt;</text>
+    </g>
+
+    <!-- Anthropic Endpoint -->
+    <g transform="translate(14, 158)">
+      <rect width="209" height="82" rx="9" fill="rgba(255,255,255,0.025)" stroke="rgba(167, 139, 250, 0.32)" />
+      <rect x="12" y="12" width="72" height="18" rx="4" fill="rgba(139, 92, 246, 0.16)" />
+      <text x="48" y="24" fill="#A78BFA" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="700" text-anchor="middle">ANTHROPIC</text>
+      <text x="12" y="46" fill="#E2E8F0" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700">/v1/messages</text>
+      <text x="12" y="62" fill="#94A3B8" font-family="'Inter', sans-serif" font-size="9.5">Claude Code &amp; SDKs nativos</text>
+      <text x="12" y="74" fill="#A78BFA" font-family="'JetBrains Mono', monospace" font-size="8.5">Traducao Bidirecional SSE</text>
+    </g>
+
+    <!-- MCP Endpoint -->
+    <g transform="translate(14, 254)">
+      <rect width="209" height="82" rx="9" fill="rgba(255,255,255,0.025)" stroke="rgba(52, 211, 153, 0.28)" />
+      <rect x="12" y="12" width="46" height="18" rx="4" fill="rgba(16, 185, 129, 0.16)" />
+      <text x="35" y="24" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="700" text-anchor="middle">MCP</text>
+      <text x="12" y="46" fill="#E2E8F0" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700">/mcp (JSON-RPC 2.0)</text>
+      <text x="12" y="62" fill="#94A3B8" font-family="'Inter', sans-serif" font-size="9.5">Tools RAG, Web Fetch &amp; Bridge</text>
+      <text x="12" y="74" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="8.5">Antigravity · Cursor · Claude</text>
+    </g>
+
+    <!-- Bottom Pill -->
+    <rect x="14" y="350" width="209" height="26" rx="6" fill="rgba(0, 229, 255, 0.08)" stroke="rgba(0, 229, 255, 0.22)" />
+    <text x="118" y="367" fill="#00E5FF" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700" text-anchor="middle">SHA-256 Timing-Safe Auth</text>
+  </g>
+
+  <!-- ================= CENTER CARD: CLOUDFLARE WORKER GATEWAY ================= -->
+  <g transform="translate(365, 102)" class="pulse-core">
+    <rect width="230" height="378" rx="14" fill="#0c1322" stroke="url(#cyanPurple)" stroke-width="2" />
+    <path d="M 0,14 A 14,14 0 0,1 14,0 L 216,0 A 14,14 0 0,1 230,14 L 230,54 L 0,54 Z" fill="rgba(0, 229, 255, 0.09)" />
+
+    <text x="115" y="26" fill="#00E5FF" font-family="'Inter', sans-serif" font-size="14" font-weight="900" text-anchor="middle">VEROROUTE EDGE</text>
+    <text x="115" y="42" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="9" text-anchor="middle">CLOUDFLARE WORKER · V8 ISOLATE</text>
+
+    <!-- Pipeline Stages -->
+    <g transform="translate(16, 70)">
+      <rect width="198" height="48" rx="8" fill="rgba(255,255,255,0.03)" stroke="rgba(0, 229, 255, 0.24)" />
+      <text x="12" y="20" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="11" font-weight="700">1. Auth &amp; Virtual Keys</text>
+      <text x="12" y="36" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5">KV Rate Limit · Budget USD</text>
+    </g>
+
+    <g transform="translate(16, 128)">
+      <rect width="198" height="48" rx="8" fill="rgba(255,255,255,0.03)" stroke="rgba(139, 92, 246, 0.28)" />
+      <text x="12" y="20" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="11" font-weight="700">2. Format &amp; Modality Bridge</text>
+      <text x="12" y="36" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5">Anthropic ↔ OpenAI ↔ Vision</text>
+    </g>
+
+    <g transform="translate(16, 186)">
+      <rect width="198" height="48" rx="8" fill="rgba(255,255,255,0.03)" stroke="rgba(52, 211, 153, 0.28)" />
+      <text x="12" y="20" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="11" font-weight="700">3. Tool Emulation Engine</text>
+      <text x="12" y="36" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5">Native + JSON Schema Fallback</text>
+    </g>
+
+    <g transform="translate(16, 244)">
+      <rect width="198" height="48" rx="8" fill="rgba(255,255,255,0.03)" stroke="rgba(245, 158, 11, 0.28)" />
+      <text x="12" y="20" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="11" font-weight="700">4. Edge Cache &amp; Cascade</text>
+      <text x="12" y="36" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5">300+ PoPs · 15ms Cold Start</text>
+    </g>
+
+    <!-- Status Footer -->
+    <g transform="translate(16, 310)">
+      <g class="badge-pulse">
+        <rect width="198" height="48" rx="8" fill="rgba(16, 185, 129, 0.12)" stroke="rgba(16, 185, 129, 0.35)" />
+        <text x="99" y="21" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="800" text-anchor="middle">● EDGE GATEWAY ONLINE</text>
+        <text x="99" y="37" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5" text-anchor="middle">KV: OMNI_CACHE + OMNI_KEYS</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ================= RIGHT CARD: 17+ UPSTREAM PROVIDERS ================= -->
+  <g transform="translate(675, 96)">
+    <rect width="237" height="390" rx="12" fill="url(#cardGrad)" stroke="rgba(148, 163, 184, 0.22)" stroke-width="1.2" />
+    <path d="M 0,12 A 12,12 0 0,1 12,0 L 225,0 A 12,12 0 0,1 237,12 L 237,46 L 0,46 Z" fill="rgba(139, 92, 246, 0.08)" />
+    <text x="18" y="23" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="12" font-weight="800">17+ PROVEDORES AI</text>
+    <text x="18" y="37" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="9">UPSTREAM &amp; WORKERS AI</text>
+
+    <!-- Provider 1: Gemini -->
+    <g transform="translate(14, 58)">
+      <rect width="209" height="68" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(56, 189, 248, 0.28)" />
+      <circle cx="24" cy="24" r="7" fill="#38BDF8" />
+      <text x="40" y="28" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="11.5" font-weight="700">Google Gemini</text>
+      <text x="14" y="46" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5">Gemini 2.5 Flash / Pro · Thinking</text>
+      <text x="14" y="59" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="8.5">● Native Tools · SSE Stream</text>
+    </g>
+
+    <!-- Provider 2: Anthropic -->
+    <g transform="translate(14, 136)">
+      <rect width="209" height="68" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(167, 139, 250, 0.28)" />
+      <circle cx="24" cy="24" r="7" fill="#A78BFA" />
+      <text x="40" y="28" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="11.5" font-weight="700">Anthropic Claude</text>
+      <text x="14" y="46" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5">Claude Sonnet / Haiku / Opus</text>
+      <text x="14" y="59" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="8.5">● Native /v1/messages</text>
+    </g>
+
+    <!-- Provider 3: OpenAI-Compat -->
+    <g transform="translate(14, 214)">
+      <rect width="209" height="68" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(52, 211, 153, 0.28)" />
+      <circle cx="24" cy="24" r="7" fill="#34D399" />
+      <text x="40" y="28" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="11.5" font-weight="700">OpenAI-Compatible</text>
+      <text x="14" y="46" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5">Groq · Cerebras · DeepSeek · OR</text>
+      <text x="14" y="59" fill="#00E5FF" font-family="'JetBrains Mono', monospace" font-size="8.5">● Custom Providers Ilimitados</text>
+    </g>
+
+    <!-- Provider 4: Workers AI -->
+    <g transform="translate(14, 292)">
+      <rect width="209" height="82" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(245, 158, 11, 0.32)" />
+      <circle cx="24" cy="24" r="7" fill="#F59E0B" />
+      <text x="40" y="28" fill="#F8FAFC" font-family="'Inter', sans-serif" font-size="11.5" font-weight="700">Cloudflare Workers AI</text>
+      <text x="14" y="46" fill="#94A3B8" font-family="'JetBrains Mono', monospace" font-size="8.5">@cf/meta/llama-3.3-70b-fast</text>
+      <text x="14" y="60" fill="#F59E0B" font-family="'JetBrains Mono', monospace" font-size="8.5">● Binding env.AI (Zero Key)</text>
+      <text x="14" y="73" fill="#34D399" font-family="'JetBrains Mono', monospace" font-size="8.5">● Tool Calling Emulado</text>
+    </g>
+  </g>
+</svg>
