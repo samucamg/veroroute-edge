@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
+  <link rel="icon" href="docs/images/logo-veroroute-edge-icon.png" type="image/png">
   <title>VeroRoute Edge — AI Gateway Multi-Provider em Cloudflare Workers | Simulador Interativo</title>
   <meta name="description" content="Gateway de IA Serverless na Edge (Cloudflare Workers) com roteamento Cascade Multi-Provider (17+ provedores), Circuit Breaker, Compressão de Contexto, RAG Dispatcher, Key Pool e compatibilidade OpenAI, Anthropic e MCP.">
   <style>
@@ -229,7 +230,7 @@
     .setup-pane[hidden], .setup-result[hidden] { display: none; }
     .setup-pane h3 { margin: 0 0 8px; font-size: 1.35rem; }
     .setup-pane p, .setup-help { color: var(--muted); }
-    .setup-code { background: #04070e; border: 1px solid var(--line); border-radius: 12px; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; color: #cbd5e1; }
+    .setup-code { max-width: 100%; overflow-x: auto; background: #04070e; border: 1px solid var(--line); border-radius: 12px; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; color: #cbd5e1; }
     .setup-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
     .setup-result { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--ok); border-radius: 12px; background: rgba(16, 185, 129, .12); }
     .setup-providers { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -300,8 +301,8 @@
     }
 
     /* Galleries & SVG Cards */
-    .cards-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 22px; }
-    .cards-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
+    .cards-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 22px; }
+    .cards-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 20px; }
     .glass-card {
       background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
       transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
@@ -349,6 +350,11 @@
       .nav-links { display: none; }
       .sim-grid-2, .offer-box { grid-template-columns: 1fr; }
       .tele-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .navbar, .nav-actions { flex-wrap: wrap; }
+      .navbar { justify-content: center; }
+      .nav-actions { justify-content: center; }
     }
   </style>
 </head>
