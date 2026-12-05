@@ -223,6 +223,19 @@
       border-color: var(--accent); color: var(--text);
     }
     .sim-body { padding: 26px; }
+    .setup-progress { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
+    .setup-progress span { border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; color: var(--muted); font-size: .8rem; }
+    .setup-progress span[aria-current="step"] { border-color: var(--accent); color: var(--text); }
+    .setup-pane[hidden], .setup-result[hidden] { display: none; }
+    .setup-pane h3 { margin: 0 0 8px; font-size: 1.35rem; }
+    .setup-pane p, .setup-help { color: var(--muted); }
+    .setup-code { background: #04070e; border: 1px solid var(--line); border-radius: 12px; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; color: #cbd5e1; }
+    .setup-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+    .setup-result { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--ok); border-radius: 12px; background: rgba(16, 185, 129, .12); }
+    .setup-providers { display: flex; flex-wrap: wrap; gap: 10px; }
+    .setup-providers label { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; cursor: pointer; }
+    .setup-providers input { accent-color: var(--accent); }
+    #instalacao { scroll-margin-top: 105px; }
     .sim-pane { display: none; }
     .sim-pane.active { display: block; animation: fadeIn 0.22s ease; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
@@ -352,6 +365,7 @@
     </a>
     <nav class="nav-links">
       <a href="#simulador">Simulador</a>
+      <a href="#instalacao">Simular instalação</a>
       <a href="#diagramas">Arquitetura SVG</a>
       <a href="#galeria">Galeria</a>
       <a href="#endpoints">Endpoints</a>
@@ -380,6 +394,7 @@
       <div class="hero-ctas">
         <a href="https://veroroute.24hs.eu.org/" class="btn btn-primary" target="_blank" rel="noopener">🌐 Acessar Gateway Oficial →</a>
         <a href="#simulador" class="btn">▶ Testar Simulador Interativo ↓</a>
+        <a href="#instalacao" class="btn">🛠 Simular instalação ↓</a>
         <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/samucamg/veroroute-edge" class="btn" target="_blank" rel="noopener">⚡ Deploy 1-Clique Cloudflare</a>
       </div>
 
@@ -388,6 +403,68 @@
         <div class="hero-media-cap">
           <span class="mono" style="color:var(--accent)">● Fail-Closed Auth · Virtual Keys · Edge Cache &lt;200ms</span>
           <span style="color:var(--muted)">Clique para ampliar · Cloudflare Workers + KV + Workers AI</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="instalacao" aria-labelledby="setup-title">
+      <div class="sec-head">
+        <span class="sec-eyebrow mono">Experimente antes de instalar</span>
+        <h2 id="setup-title">Simule a instalação do VeroRoute</h2>
+        <p>Veja como publicar o gateway, conectar provedores e testar uma requisição. Tudo acontece nesta página, com dados de exemplo.</p>
+      </div>
+      <div class="sim-shell">
+        <div class="sim-header">
+          <div class="mac-dots" aria-hidden="true"><span style="background:#ff5f57"></span><span style="background:#febc2e"></span><span style="background:#28c840"></span></div>
+          <span class="mono" style="font-size:.8rem;color:var(--muted)">Guia interativo · demonstração</span>
+        </div>
+        <div class="sim-body">
+          <div class="setup-progress" aria-label="Etapas da instalação">
+            <span data-setup-indicator="0" aria-current="step">1. Publicar</span>
+            <span data-setup-indicator="1">2. Provedores</span>
+            <span data-setup-indicator="2">3. Testar</span>
+          </div>
+          <div class="setup-pane" data-setup-pane="0">
+            <h3>Publique seu gateway na Cloudflare</h3>
+            <p>Crie seu projeto a partir do repositório e configure os namespaces KV <code>OMNI_CACHE</code> e <code>OMNI_KEYS</code>. Proteja o painel com <code>AUTH_TOKEN</code> no primeiro acesso ou como segredo do Worker.</p>
+            <pre class="setup-code"><code>git clone https://github.com/samucamg/veroroute-edge.git
+cd veroroute-edge
+npm install
+npx wrangler secret put AUTH_TOKEN
+npx wrangler deploy --minify</code></pre>
+            <p class="setup-help">O comando solicita o segredo na sua instalação real. Nenhum comando é executado aqui.</p>
+            <div class="setup-actions">
+              <button class="btn btn-primary" type="button" id="setup-start">Simular publicação →</button>
+              <a class="btn" href="https://veroroute.24hs.eu.org/#deploy" target="_blank" rel="noopener">Abrir guia de instalação ↗</a>
+            </div>
+          </div>
+          <div class="setup-pane" data-setup-pane="1" hidden>
+            <h3>Escolha seus provedores</h3>
+            <p>No painel do seu gateway, adicione os provedores e suas chaves. Marque abaixo os serviços que quer experimentar nesta simulação.</p>
+            <div class="setup-providers" role="group" aria-label="Provedores para simulação">
+              <label><input type="checkbox" value="gemini" checked> Google Gemini</label>
+              <label><input type="checkbox" value="openai"> OpenAI</label>
+              <label><input type="checkbox" value="anthropic"> Anthropic</label>
+            </div>
+            <p class="setup-help">As chaves de provedores são configuradas no seu painel real. Esta demonstração não solicita nem envia chaves.</p>
+            <p id="setup-validation" role="status" aria-live="polite"></p>
+            <div class="setup-actions">
+              <button class="btn" type="button" id="setup-back-providers">← Voltar</button>
+              <button class="btn btn-primary" type="button" id="setup-next">Continuar →</button>
+            </div>
+          </div>
+          <div class="setup-pane" data-setup-pane="2" hidden>
+            <h3>Teste uma requisição de exemplo</h3>
+            <p id="setup-selection"></p>
+            <p class="setup-help">Este exemplo mostra a rota compatível com OpenAI. Substitua o endereço e configure sua autenticação ao usar seu gateway real.</p>
+            <pre class="setup-code"><code id="setup-request"></code></pre>
+            <div class="setup-actions">
+              <button class="btn" type="button" id="setup-back-test">← Voltar</button>
+              <button class="btn btn-primary" type="button" id="setup-test">▶ Testar requisição simulada</button>
+              <button class="btn" type="button" id="setup-reset">Recomeçar</button>
+            </div>
+            <div class="setup-result" id="setup-result" role="status" aria-live="polite" hidden></div>
+          </div>
         </div>
       </div>
     </section>
@@ -616,6 +693,8 @@
           </p>
         </div>
         <div style="display:flex;flex-direction:column;gap:10px;">
+          <a href="#instalacao" class="btn">🛠 Simular instalação e configuração</a>
+          <a href="https://veroroute.24hs.eu.org/#deploy" class="btn" target="_blank" rel="noopener">📖 Guia oficial de instalação</a>
           <a href="https://veroroute.24hs.eu.org/" class="btn btn-primary" target="_blank" rel="noopener">🌐 Abrir Gateway Oficial →</a>
           <a href="https://github.com/samucamg/veroroute-edge" class="btn" target="_blank" rel="noopener">📦 Ver Repositório no GitHub</a>
         </div>
@@ -650,6 +729,61 @@
       }
       orbs.forEach(o => o.addEventListener('click', () => setTheme(o.dataset.theme)));
       try { setTheme(localStorage.getItem('veroroute_theme') || 'orbita'); } catch (e) { setTheme('orbita'); }
+
+      // Installation walkthrough uses only local example data.
+      const setupPanes = [...document.querySelectorAll('[data-setup-pane]')];
+      const setupIndicators = [...document.querySelectorAll('[data-setup-indicator]')];
+      const setupProviders = [...document.querySelectorAll('.setup-providers input')];
+      const setupResult = document.getElementById('setup-result');
+      const setupValidation = document.getElementById('setup-validation');
+      const setupModels = {
+        gemini: { name: 'Google Gemini', model: 'gemini-2.5-flash' },
+        openai: { name: 'OpenAI', model: 'gpt-4o-mini' },
+        anthropic: { name: 'Anthropic', model: 'SEU_MODELO_ANTHROPIC' }
+      };
+      function setupStep(index) {
+        setupPanes.forEach((pane, i) => { pane.hidden = i !== index; });
+        setupIndicators.forEach((indicator, i) => {
+          if (i === index) indicator.setAttribute('aria-current', 'step');
+          else indicator.removeAttribute('aria-current');
+        });
+        setupPanes[index].querySelector('h3').setAttribute('tabindex', '-1');
+        setupPanes[index].querySelector('h3').focus({ preventScroll: true });
+      }
+      function selectedSetupProviders() {
+        return setupProviders.filter(provider => provider.checked).map(provider => setupModels[provider.value]);
+      }
+      document.getElementById('setup-start').addEventListener('click', () => setupStep(1));
+      document.getElementById('setup-back-providers').addEventListener('click', () => setupStep(0));
+      document.getElementById('setup-back-test').addEventListener('click', () => setupStep(1));
+      document.getElementById('setup-next').addEventListener('click', () => {
+        const selected = selectedSetupProviders();
+        if (!selected.length) {
+          setupValidation.textContent = 'Selecione pelo menos um provedor para continuar.';
+          return;
+        }
+        setupValidation.textContent = '';
+        setupResult.hidden = true;
+        document.getElementById('setup-selection').textContent = 'Provedores escolhidos: ' + selected.map(provider => provider.name).join(', ') + '. Confira o modelo disponível na sua conta.';
+        const request = { model: selected[0].model, messages: [{ role: 'user', content: 'Olá! Apresente-se em uma frase.' }] };
+        document.getElementById('setup-request').textContent =
+          'POST https://seu-gateway.example/v1/chat/completions\n' +
+          'Authorization: Bearer SUA_CHAVE\nContent-Type: application/json\n\n' +
+          JSON.stringify(request, null, 2);
+        setupStep(2);
+      });
+      document.getElementById('setup-test').addEventListener('click', () => {
+        const selected = selectedSetupProviders();
+        setupResult.textContent = 'Simulação concluída: a requisição seria encaminhada para ' + selected[0].name + '. Nenhuma requisição foi enviada.';
+        setupResult.hidden = false;
+      });
+      document.getElementById('setup-reset').addEventListener('click', () => {
+        setupProviders.forEach(provider => { provider.checked = provider.value === 'gemini'; });
+        setupValidation.textContent = '';
+        setupResult.textContent = '';
+        setupResult.hidden = true;
+        setupStep(0);
+      });
 
       // Simulator tabs
       const tabs = document.querySelectorAll('.sim-tab[data-sim]');
