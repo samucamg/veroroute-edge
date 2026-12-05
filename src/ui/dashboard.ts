@@ -13,8 +13,6 @@ import {
   DOCS_SITE_URL,
   DOCS_SITE_DEPLOY_URL,
   DOCS_SITE_API_URL,
-  SIMULATOR_PAGES_URL,
-  SIMULATOR_SETUP_URL,
   DOCS_FUNCTIONS_URL,
   DOCS_ENDPOINTS_URL,
 } from "../config/version";
@@ -647,8 +645,7 @@ export function renderDashboardHtml(): string {
       <button class="nav-btn" onclick="showTab('combos')">Combos & Quotas</button>
       <button class="nav-btn" onclick="showTab('playground')">Playground</button>
       <button class="nav-btn" onclick="showTab('docs')">Clientes</button>
-      <button class="nav-btn" onclick="showTab('deploy')" style="color: #34f5c5; font-weight: 600;">🚀 Instalação & Setup</button>
-      <a class="nav-btn" href="${SIMULATOR_PAGES_URL}" target="_blank" rel="noopener noreferrer" style="border: 1px solid rgba(34, 211, 238, 0.4); color: var(--cyan); background: rgba(34, 211, 238, 0.1); font-weight: 600; text-decoration: none;">🎮 Simulador ↗</a>
+      <a class="nav-btn" href="${DOCS_SITE_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">📚 Documentação ↗</a>
       <a class="nav-btn" href="${DOCS_SITE_API_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">🔌 Endpoints ↗</a>
       <button class="nav-btn nav-admin" onclick="showTab('admin')">⚙️ Administração</button>
       <button class="nav-btn" onclick="openAboutModal()" style="border: 1px solid rgba(16, 185, 129,0.3); color: #34f5c5;">ℹ️ Sobre & Upstream</button>
@@ -659,28 +656,6 @@ export function renderDashboardHtml(): string {
   <main>
     <!-- TAB 1: VISÃO GERAL -->
     <div id="tab-overview" class="tab-pane active">
-      <!-- BANNER SIMULADOR INTERATIVO -->
-      <div class="card" style="border: 1px solid rgba(34, 211, 238, 0.35); background: linear-gradient(135deg, rgba(34, 211, 238, 0.08) 0%, rgba(16, 185, 129, 0.08) 100%); margin-bottom: 1.5rem;">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-          <div>
-            <div style="font-size: 1.05rem; font-weight: 700; color: #fff; margin-bottom: 0.3rem;">
-              🎮 Experimente o Simulador Interativo do VeroRoute Edge
-            </div>
-            <p style="color: var(--text-muted); font-size: 0.88rem; margin: 0;">
-              Simule em tempo real roteamento em cascata, circuit breaker em falha 429, compressão de contexto e o passo a passo de instalação sem precisar configurar tokens.
-            </p>
-          </div>
-          <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
-            <a href="${SIMULATOR_PAGES_URL}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="font-size: 0.84rem; padding: 0.5rem 1rem; text-decoration: none; font-weight: 600;">
-              ▶ Abrir Simulador ↗
-            </a>
-            <button class="btn btn-secondary" onclick="showTab('deploy')" style="font-size: 0.84rem; padding: 0.5rem 1rem;">
-              🛠 Guia de Instalação →
-            </button>
-          </div>
-        </div>
-      </div>
-
       <!-- CARD UPSTREAM & ATRIBUIÇÃO OFICIAL -->
       <div class="card" style="border-left: 4px solid var(--primary); background: linear-gradient(135deg, rgba(18, 24, 38, 0.85) 0%, rgba(30, 41, 67, 0.65) 100%); margin-bottom: 1.5rem;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
@@ -1114,88 +1089,6 @@ dsh --model combo-super-payload
         <p style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.5rem;">
           💡 <strong>Dica de Combos:</strong> O nome de qualquer combo criado no VeroRoute Edge atua como o nome do modelo (<code>model: "combo-..."</code>).
         </p>
-      </div>
-    </div>
-
-    <!-- TAB 8: INSTALAÇÃO & CONFIGURAÇÃO (#deploy) -->
-    <div id="tab-deploy" class="tab-pane">
-      <!-- BANNER SIMULADOR INTERATIVO -->
-      <div class="card" style="border: 1px solid rgba(34, 211, 238, 0.4); background: linear-gradient(135deg, rgba(34, 211, 238, 0.12) 0%, rgba(16, 185, 129, 0.1) 100%); margin-bottom: 1.5rem;">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-          <div>
-            <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.4rem; flex-wrap: wrap;">
-              <span style="font-size: 1.15rem; font-weight: 700; color: #fff;">🎮 Simulador Interativo 100% Clicável</span>
-              <span class="badge-edge" style="background: rgba(34, 211, 238, 0.2); color: var(--cyan);">Sem Gastar Tokens</span>
-            </div>
-            <p style="color: var(--text-2); font-size: 0.9rem; margin-bottom: 0.3rem;">
-              Experimente em tempo real a simulação de instalação, cascata de failover (429/timeout), compressão de contexto e servidores MCP antes de publicar sua instância.
-            </p>
-          </div>
-          <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
-            <a href="${SIMULATOR_PAGES_URL}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="font-size: 0.88rem; padding: 0.55rem 1.1rem; text-decoration: none; font-weight: 600;">
-              ▶ Abrir Simulador Interativo ↗
-            </a>
-            <a href="${SIMULATOR_SETUP_URL}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="font-size: 0.88rem; padding: 0.55rem 1.1rem; text-decoration: none;">
-              🛠 Simular Instalação ↗
-            </a>
-          </div>
-        </div>
-      </div>
-
-      <!-- CARD 1: DEPLOY 1-CLIQUE -->
-      <div class="card" style="margin-bottom: 1.5rem;">
-        <div class="card-title">⚡ Opção 1: Deploy 1-Clique na Cloudflare Workers (Mais Rápido)</div>
-        <p style="color: var(--text-muted); font-size: 0.92rem; margin-bottom: 1rem;">
-          Crie e publique sua instância do VeroRoute Edge diretamente na sua conta Cloudflare em menos de 2 minutos, sem necessidade de linha de comando:
-        </p>
-        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem;">
-          <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/samucamg/veroroute-edge" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 0.5rem; text-decoration: none; font-weight: 600; padding: 0.6rem 1.25rem;">
-            <span>🚀 Fazer Deploy com Cloudflare Workers</span> ↗
-          </a>
-          <a href="${UPSTREAM_REPO_URL}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" style="text-decoration: none; font-size: 0.85rem;">
-            Ver Repositório no GitHub ↗
-          </a>
-        </div>
-        <p style="color: var(--text-muted); font-size: 0.82rem;">
-          * O botão acima clonará o repositório oficial na sua conta Cloudflare e provisionará o Worker com os namespaces KV automaticamente.
-        </p>
-      </div>
-
-      <!-- CARD 2: DEPLOY VIA WRANGLER CLI -->
-      <div class="card" style="margin-bottom: 1.5rem;">
-        <div class="card-title">💻 Opção 2: Deploy via Terminal (Wrangler CLI)</div>
-        <p style="color: var(--text-muted); font-size: 0.92rem; margin-bottom: 1rem;">
-          Siga o passo a passo abaixo para publicar ou atualizar sua instância via terminal:
-        </p>
-
-        <h4 style="margin: 1rem 0 0.4rem 0; color: var(--cyan);">Passo 1: Clonar o repositório e instalar dependências</h4>
-        <div class="code-box">git clone https://github.com/samucamg/veroroute-edge.git
-cd veroroute-edge
-npm install</div>
-
-        <h4 style="margin: 1.2rem 0 0.4rem 0; color: var(--cyan);">Passo 2: Configurar o segredo obrigatório de administração (AUTH_TOKEN)</h4>
-        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 0.5rem;">
-          O <code class="mono">AUTH_TOKEN</code> protege todas as rotas de administração e endpoints privados. Defina uma senha forte:
-        </p>
-        <div class="code-box">npx wrangler secret put AUTH_TOKEN</div>
-
-        <h4 style="margin: 1.2rem 0 0.4rem 0; color: var(--cyan);">Passo 3: Publicar na rede Cloudflare (Edge)</h4>
-        <div class="code-box">npx wrangler deploy --minify</div>
-
-        <h4 style="margin: 1.2rem 0 0.4rem 0; color: var(--cyan);">Passo 4: Validar a saúde do seu Gateway</h4>
-        <div class="code-box">curl https://seu-worker.workers.dev/health</div>
-      </div>
-
-      <!-- CARD 3: CONFIGURAÇÃO DE PROVEDORES E CHAVES -->
-      <div class="card">
-        <div class="card-title">🔑 Configuração de Chaves e Provedores de IA</div>
-        <p style="color: var(--text-muted); font-size: 0.92rem; margin-bottom: 1rem;">
-          Após o deploy, acesse o painel web do seu Worker em <code class="mono">https://seu-worker.workers.dev/</code>, clique em <strong>🔑 Autenticar</strong> no canto superior direito e insira o seu <code class="mono">AUTH_TOKEN</code>. Na aba <strong>⚙️ Administração</strong>, você poderá cadastrar as chaves dos provedores desejados (OpenAI, Gemini, Anthropic, Groq, DeepSeek, 1min.ai, etc.) com persistência criptografada em Cloudflare KV.
-        </p>
-        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-          <button class="btn btn-secondary" onclick="showTab('providers')">🌐 Ver Lista de Provedores Suportados</button>
-          <button class="btn btn-secondary" onclick="showTab('docs')">🔌 Ver Guia para Clientes (Cursor / Claude)</button>
-        </div>
       </div>
     </div>
 
@@ -4450,8 +4343,7 @@ git push origin master
 
     // Inicialização
     const urlParams = new URLSearchParams(window.location.search);
-    const rawHash = window.location.hash.replace('#tab-', '').replace('#', '');
-    const initialTab = urlParams.get('tab') || rawHash || 'overview';
+    const initialTab = urlParams.get('tab') || window.location.hash.replace('#tab-', '') || 'overview';
     updateAdminAuthHeaderStatus();
     if (initialTab && initialTab !== 'overview') {
       showTab(initialTab);
@@ -4470,11 +4362,6 @@ git push origin master
         });
       }
     }
-
-    window.addEventListener('hashchange', function() {
-      const h = window.location.hash.replace('#tab-', '').replace('#', '');
-      if (h) showTab(h);
-    });
   </script>
 </body>
 </html>`;
